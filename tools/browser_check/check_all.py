@@ -14,6 +14,7 @@ error or console error fails the run. No real data: the export is synthetic.
 """
 from __future__ import annotations
 
+import io
 import random
 import sys
 from datetime import date, timedelta
@@ -89,7 +90,7 @@ with sync_playwright() as p:
     page.wait_for_selector(".topbar")
     check("signed in, app name in the top bar", page.locator(".brand").inner_text() == "FamilyLog")
     check("the sections in the navigation",
-          page.locator(".nav-btn").all_inner_texts() == ["Økonomi", "FamilyMap", "Dagbog"])
+          page.locator(".nav-btn").all_inner_texts() == ["Økonomi", "FamilyMap", "Dagbog", "Madplan"])
 
     # ---- Settings: Test lists the models, roles are saved ------------------------
     page.get_by_role("button", name="Settings").click()
@@ -246,7 +247,7 @@ with sync_playwright() as p:
     # ---- the front page on the family's phone (0.2.0) ---------------------------------------
     fp.wait_for_selector(".hm-tiles")
     tiles = fp.locator(".hm-tile-name").all_inner_texts()
-    check("family tiles: Atlas and Dagbog, no Økonomi", tiles == ["Alf’s Atlas", "Dagbog"], str(tiles))
+    check("family tiles: Atlas, Dagbog and Madplan, no Økonomi", tiles == ["Alf’s Atlas", "Dagbog", "Madplan"], str(tiles))
     fp.locator(".hm-composer textarea").fill("Hvad er en god aftensmad?")
     fp.get_by_role("button", name="Send").click()
     wait_until(fp, lambda: fp.locator(".hm-alf").count() > 0 and "Hej! Det er Alf" in fp.locator(".hm-alf").last.inner_text())
@@ -450,7 +451,8 @@ with sync_playwright() as p:
     fp.wait_for_selector(".hm-tile")
     wait_until(fp, lambda: fp.locator(".hm-tile-name", has_text="Cyklus").count() == 1)
     tiles = fp.locator(".hm-tile-name").all_inner_texts()
-    check("mor's tiles now include Økonomi and Cyklus", tiles == ["Alf’s Atlas", "Dagbog", "Økonomi", "Cyklus"], str(tiles))
+    check("mor's tiles now include Økonomi, Madplan and Cyklus",
+          tiles == ["Alf’s Atlas", "Dagbog", "Økonomi", "Madplan", "Cyklus"], str(tiles))
     fp.screenshot(path=f"{OUT}/14-home-four-tiles.png")
     fp.locator(".hm-tile", has_text="Økonomi").click()
     fp.wait_for_selector("text=Kom i gang", timeout=15000)
@@ -573,6 +575,95 @@ with sync_playwright() as p:
     check("her note is nowhere on the admin's page", "Hemmelig cyklusnote" not in ph.content())
     check("the admin cannot log a cycle (not set to female)", ph.locator(".cy-hero").count() == 0)
     ph.screenshot(path=f"{OUT}/20-cyklus-shared.png", full_page=True)
+
+    # ---- Madplan (0.6.0): favourites, a week planned, suggestions, shopping, Frida ------------------
+    fp.goto(BASE + "/")
+    fp.wait_for_selector(".hm-tile")
+    wait_until(fp, lambda: fp.locator(".hm-tile", has_text="Madplan").count() == 1)
+    wait_until(fp, lambda: "Hvad skal vi have?" in fp.locator(".hm-tile", has_text="Madplan").inner_text())
+    check("the Madplan tile asks what's for dinner", "Hvad skal vi have?" in fp.locator(".hm-tile", has_text="Madplan").inner_text())
+    fp.locator(".hm-tile", has_text="Madplan").click()
+    fp.wait_for_selector(".mp-day")
+    check("the rest of the week, today first", fp.locator(".mp-day").count() == 7 - today.weekday()
+          and "i dag" in fp.locator(".mp-day").first.inner_text().lower(), str(fp.locator(".mp-day").count()))
+    fp.locator(".hm-tabs a", has_text="Retter").click()
+    fp.wait_for_selector(".mp-row")
+    check("170+ Danish dishes", "retter." in fp.locator(".hm-lead").inner_text()
+          and int(fp.locator(".hm-lead").inner_text().split()[0]) >= 170, fp.locator(".hm-lead").inner_text())
+    fp.get_by_label("Søg ret").fill("karry")
+    wait_until(fp, lambda: fp.locator(".mp-row", has_text="Boller i karry").count() == 1)
+    for name in ("Boller i karry", "Kylling i sød-sur sovs"):
+        fp.get_by_label("Søg ret").fill(name)
+        wait_until(fp, lambda: fp.locator(".mp-row", has_text=name).count() >= 1)
+        fp.locator(".mp-row", has_text=name).first.locator(".mp-heart").click()
+        wait_until(fp, lambda: fp.locator(".mp-row", has_text=name).first.locator(".mp-heart.on").count() == 1)
+    sw = fp.evaluate("document.documentElement.scrollWidth")
+    check("the dish list fits the phone", sw <= 390, f"scrollWidth {sw}")
+    fp.screenshot(path=f"{OUT}/21-madplan-dishes.png")
+    fp.locator(".hm-tabs a", has_text="Favoritter").click()
+    fp.wait_for_selector(".mp-list .mp-row")
+    wait_until(fp, lambda: fp.locator("[aria-label='Mine favoritter'] .mp-row").count() == 2)
+    check("her favourites", fp.locator("[aria-label='Mine favoritter'] .mp-row").count() == 2,
+          fp.locator("[aria-label='Mine favoritter']").inner_text()[:200])
+    next_monday = (today - timedelta(days=today.weekday()) + timedelta(days=7)).isoformat()
+    fp.goto(BASE + f"/#/madplan/plan/{next_monday}")
+    fp.wait_for_selector(".mp-plan-row")
+    fp.get_by_role("button", name="Mandag: ingen ret").click()
+    fp.wait_for_selector(".mp-sheet .mp-pick")
+    fp.screenshot(path=f"{OUT}/22-madplan-pick.png")
+    fp.locator(".mp-sheet .mp-pick", has_text="Boller i karry").click()
+    fp.wait_for_selector("button[aria-label='Mandag: Boller i karry']")
+    fp.get_by_role("button", name="Tirsdag: ingen ret").click()
+    fp.get_by_label("Søg ret").last.fill("")
+    fp.locator(".mp-sheet input[placeholder='fx Rester, Ude at spise']").fill("Ude at spise")
+    fp.locator(".mp-sheet .mp-inline button", has_text="Gem").click()
+    fp.wait_for_selector("button[aria-label='Tirsdag: Ude at spise']")
+    fp.get_by_role("button", name="Foreslå til de tomme dage").click()
+    fp.wait_for_selector(".mp-done")
+    done = fp.locator(".mp-done").inner_text()
+    check("Foreslå fills the five empty days", done.startswith("5 dage fyldt ud"), done)
+    check("the week is planned", fp.locator(".mp-plan-row em").count() == 0)
+    sw = fp.evaluate("document.documentElement.scrollWidth")
+    check("the week fits the phone", sw <= 390, f"scrollWidth {sw}")
+    fp.screenshot(path=f"{OUT}/23-madplan-week.png", full_page=True)
+    fp.locator("a", has_text="Indkøbsliste for ugen").click()
+    fp.wait_for_selector(".mp-shop")
+    shop = fp.locator(".hm-form").inner_text()
+    check("the shopping list has the karry's minced meat, grouped", "Kød & fisk" in shop
+          and "Hakket svine- og kalvekød" in shop, shop[:200])
+    fp.locator(".mp-shop-row", has_text="Porre").locator("input").check()
+    check("ticking an item crosses it out", fp.locator(".mp-shop-row.done", has_text="Porre").count() == 1)
+    fp.screenshot(path=f"{OUT}/24-madplan-shopping.png", full_page=True)
+    # The administrator imports a (synthetic) Frida file; the dish then shows nutrition.
+    from openpyxl import Workbook
+    wb = Workbook()
+    ws = wb.active
+    ws.append(["FødevareID", "FødevareNavn", "Energi (kcal)", "Protein", "Fedt", "Kulhydrat, tilgængelig", "Kostfibre"])
+    for row in ((1, "Svine- og kalvekød, hakket, rå", 200, 18, 14, 0, 0), (2, "Porre, rå", 31, 1.5, 0.3, 4.5, 2.2),
+                (3, "Løg, rå", 40, 1.2, 0.1, 8, 1.6), (4, "Ris, hvide, rå", 350, 7, 0.6, 78, 1.3)):
+        ws.append(list(row))
+    buf = io.BytesIO()
+    wb.save(buf)
+    page.goto(BASE + "/app/")
+    page.wait_for_selector(".nav-btn")
+    page.locator(".nav-btn", has_text="Madplan").click()
+    page.wait_for_selector("input[aria-label='Frida file']")
+    check("Frida not imported yet says so", "Not imported yet" in page.locator(".mpa").inner_text())
+    page.locator("input[aria-label='Frida file']").set_input_files(
+        files=[{"name": "frida-test.xlsx", "mimeType": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                "buffer": buf.getvalue()}])
+    page.wait_for_selector(".mpa .fma-ok")
+    check("Frida imported and matched", "Imported 4 foods" in page.locator(".mpa .fma-ok").inner_text(),
+          page.locator(".mpa .fma-ok").inner_text())
+    page.screenshot(path=f"{OUT}/25-madplan-admin.png", full_page=True)
+    fp.goto(BASE + "/#/madplan/retter")
+    fp.get_by_label("Søg ret").fill("Boller i karry")
+    wait_until(fp, lambda: fp.locator(".mp-row", has_text="Boller i karry").count() >= 1)
+    fp.locator(".mp-row", has_text="Boller i karry").first.click()
+    fp.wait_for_selector(".mp-nutrition")
+    nut = fp.locator(".mp-nutrition").inner_text()
+    check("the dish has nutrition from Frida, partly", "Pr. person" in nut and "ingredienser" in nut, nut[:200])
+    fp.screenshot(path=f"{OUT}/26-madplan-dish.png", full_page=True)
 
     browser.close()
 

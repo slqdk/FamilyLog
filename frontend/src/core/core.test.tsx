@@ -124,9 +124,9 @@ describe('Shell', () => {
   });
 
   it('lists the sections from the registry; FamilyMap only for the admin', () => {
-    expect(SECTIONS.map((s) => s.id)).toEqual(['ledger', 'familymap', 'dagbog']);
+    expect(SECTIONS.map((s) => s.id)).toEqual(['ledger', 'familymap', 'dagbog', 'madplan']);
     expect(sectionsFor('user').map((s) => s.id)).toEqual(['ledger']);
-    expect(sectionsFor('admin').map((s) => s.id)).toEqual(['ledger', 'familymap', 'dagbog']);
+    expect(sectionsFor('admin').map((s) => s.id)).toEqual(['ledger', 'familymap', 'dagbog', 'madplan']);
   });
 });
 

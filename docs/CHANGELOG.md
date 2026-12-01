@@ -2,6 +2,45 @@
 
 Newest first. **ACTION REQUIRED** marks steps to do by hand.
 
+## 0.6.0 - 2026-12-01
+
+Madplan - the family's dinner plan. And Alf's conversation starts over every day.
+
+**ACTION REQUIRED**:
+1. `cd /opt/familylog && bash update.sh`.
+2. For the nutrition: download Frida's data (Excel or CSV) from
+   frida.fooddata.dk and upload it in the admin app → **Madplan → Frida**.
+   Then check the ingredient matches below the upload (*Only those without a
+   match*), and fix any wrong one with **Change**.
+3. Tell the family to tap ♥ on their favourite dishes - that is what
+   **Foreslå** builds the week from.
+
+- **Madplan** on the front page (family accounts and the administrator):
+  - **Ugen**: the rest of the week, today first - dish, time, kcal per
+    person, the day's note. The tile says what's for dinner tonight.
+  - **Ugens madplan**: any week (‹ ›), a dish per day from the favourites or
+    a search, or free text ("Rester", "Ude at spise"), and a note. Everyone
+    in the family can change it.
+  - **Foreslå til de tomme dage**: from the family's favourites, the most
+    liked first; nothing eaten the two weeks before or already that week;
+    50 minutes at most Monday-Thursday; not the same category two days in a
+    row. Too few favourites: the rest from the whole list.
+  - **Retter**: 177 built-in Danish dishes in 9 categories with ingredients
+    for 4 (search finds ingredients too). Own dishes with ingredients, note
+    and recipe link; built-in ones can be changed (a later catalogue update
+    then leaves them alone) or hidden.
+  - **Favoritter**: your own ♥, and the whole family's with who likes what.
+  - **Indkøbsliste**: what the planned days need from today, grouped as in
+    the shop, scaled to the household's number of people, ≈ pieces where it
+    makes sense, ticks remembered on the phone, copy as text.
+  - **Næring** per portion from Frida once imported - kcal, protein, fat,
+    carbohydrate, fibre - saying how many ingredients it covers.
+- **Frida import** in the admin app: Excel or CSV, one row per food or per
+  food and nutrient; ingredients matched to Frida foods by name, fixable by
+  hand.
+- **Alf's conversation starts over every day** - yesterday's messages are
+  gone in the morning (Søren: room for more tiles).
+
 ## 0.5.0 - 2026-11-06
 
 Read keys: another app can read one person's data here and change nothing.

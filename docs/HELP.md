@@ -33,11 +33,12 @@ FamilyMap is shown to the administrator only.
 title: Front page
 where: Top bar
 since: 0.2.0
-changed: 0.3.12
+changed: 0.6.0
 
 Opens the front page at **/** - what everyone in the family sees on the
-phone: Alf to talk to, and tiles for Alf's Atlas, the Dagbog, Økonomi and
-Cyklus. Family accounts land there when they sign in and can reach nothing
+phone: Alf to talk to, and tiles for Alf's Atlas, the Dagbog, Økonomi, the
+Madplan and Cyklus. The conversation with Alf starts over every day (0.6.0):
+yesterday's messages are gone in the morning, so the tiles have room. Family accounts land there when they sign in and can reach nothing
 in this admin app. On a phone, "Add to home screen" makes it an app icon.
 
 **Alf** (0.3.11) also answers about the family's Dagbog and Cyklus - "how
@@ -541,6 +542,49 @@ than three places fit, it searches the web (the app's search setting) and
 saves the places it finds (source *web*, position approximate). Without a
 chat model (here or in Settings) the family is told to ask you to choose one. **Overpass address** is where the OSM import asks; empty uses the address in
 Settings → Maps.
+
+## nav.madplan
+title: Madplan
+where: Top bar (administrator)
+since: 0.6.0
+
+The family's dinner plan is on the front page (**Madplan**, for the family
+accounts and you): the rest of the week, a week to plan (everyone can change
+it), 170+ built-in Danish dishes with ingredients for 4, each person's
+favourites (♥), **Foreslå** that fills the empty days from the family's
+favourites (the most liked first, nothing eaten the two weeks before, quick
+dishes Monday-Thursday), and a shopping list for the planned days, grouped
+as in the shop and scaled to the number of people. The family can add
+dishes of their own and change or hide the built-in ones.
+
+Here in the admin app: **Frida**, DTU's food composition database, for the
+nutrition per portion. A user account is not part of the household and does
+not see the Madplan.
+
+## madplan.frida
+title: Frida
+where: Madplan
+since: 0.6.0
+
+Download the data from frida.fooddata.dk (Excel or CSV) and upload the file.
+The import finds the columns by their names: the food's name (Fødevarenavn /
+FoodName), its number and group if there, and energy (kcal, or kJ turned into
+kcal), protein, fat, carbohydrate and dietary fibre per 100 g - one row per
+food, or one row per food and nutrient. A file without a name column or
+without any of those values is refused and says what it found. A new import
+replaces the old foods; matches set by hand are kept.
+
+## madplan.ingredients
+title: Ingredients and their Frida food
+where: Madplan
+since: 0.6.0
+
+Every ingredient the dishes use, and the Frida food it was matched to by the
+words in the names (an ingredient's hint, e.g. "oksekød hakket 8-12 rå").
+**Change** searches Frida and sets one by hand - or "no Frida food" to leave
+it out on purpose; **Auto** goes back to the match by name. A dish's
+nutrition counts only the ingredients with a match and says how many of
+them that is. Salt, pepper and small spices are not in the dishes.
 
 ## nav.dagbog
 title: Dagbog

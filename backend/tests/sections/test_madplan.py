@@ -1,0 +1,263 @@
+"""Madplan (0.6.0): the week's dinners, the built-in Danish dishes, each
+person's favourites, suggestions, the shopping list and nutrition from a
+(synthetic) Frida file."""
+from __future__ import annotations
+
+import io
+from datetime import date, timedelta
+
+NEXT_MON = (date.today() - timedelta(days=date.today().weekday()) + timedelta(days=7))
+
+
+def _d(i: int) -> str:
+    return (NEXT_MON + timedelta(days=i)).isoformat()
+
+
+def _login(client, name, pw, role="family"):
+    from fastapi.testclient import TestClient
+    from app.main import app
+    assert client.post("/api/users", json={"username": name, "password": pw, "role": role}).status_code == 200
+    c = TestClient(app)
+    assert c.post("/api/auth/login", json={"username": name, "password": pw}).status_code == 200
+    return c
+
+
+def _dish(c, name):
+    return next(d for d in c.get("/api/madplan/dishes", params={"q": name}).json()["dishes"] if d["name"] == name)
+
+
+def test_the_built_in_danish_dishes(client):
+    out = client.get("/api/madplan/dishes").json()
+    assert len(out["dishes"]) >= 170 and out["frida"] is False
+    names = {d["name"] for d in out["dishes"]}
+    assert {"Frikadeller med kartofler og brun sovs", "Stegt flæsk med persillesovs", "Boller i karry"} <= names
+    assert {d["category"] for d in out["dishes"]} == set(out["categories"])
+    d = client.get(f"/api/madplan/dishes/{_dish(client, 'Boller i karry')['id']}").json()
+    assert d["servings"] == 4 and any(i["name"] == "Porre" for i in d["items"]) and d["nutrition"] is None
+    veg = client.get("/api/madplan/dishes", params={"category": "Vegetar"}).json()["dishes"]
+    assert veg and all("vegetar" in x["tags"] for x in veg)
+    # Search finds an ingredient too.
+    assert any(x["name"] == "Boller i karry" for x in
+               client.get("/api/madplan/dishes", params={"q": "porre"}).json()["dishes"])
+
+
+def test_only_the_family(client):
+    sanne = _login(client, "sanne", "pw-sanne-12345", role="user")
+    for path in ("/api/madplan/week", "/api/madplan/dishes", "/api/madplan/shopping", "/api/madplan/ingredients"):
+        assert sanne.get(path).status_code == 403, path
+    mor = _login(client, "mor", "familie-kode-1")
+    assert mor.get("/api/madplan/week").status_code == 200
+    assert mor.get("/api/madplan/admin/frida").status_code == 403
+
+
+def test_the_week_everyone_edits(client):
+    mor = _login(client, "mor", "familie-kode-1")
+    frik = _dish(client, "Frikadeller med kartofler og brun sovs")
+    w = mor.put("/api/madplan/day", json={"day": _d(0), "dishId": frik["id"], "note": "Mormor kommer"}).json()
+    assert w["start"] == _d(0) and w["days"][0]["dish"]["name"] == frik["name"]
+    assert w["days"][0]["note"] == "Mormor kommer" and w["days"][0]["by"] == "mor"
+    w = client.put("/api/madplan/day", json={"day": _d(2), "text": "Rester"}).json()
+    assert w["days"][2]["dish"] is None and w["days"][2]["text"] == "Rester" and w["days"][2]["by"] == "admin"
+    w = client.put("/api/madplan/day", json={"day": _d(2)}).json()          # cleared
+    assert w["days"][2]["text"] == ""
+    assert [d["weekday"] for d in w["days"]] == ["Mandag", "Tirsdag", "Onsdag", "Torsdag", "Fredag", "Lørdag", "Søndag"]
+    # Any day of the week gives the week.
+    assert client.get("/api/madplan/week", params={"start": _d(4)}).json()["start"] == _d(0)
+    assert client.put("/api/madplan/day", json={"day": "i morgen"}).status_code == 400
+    assert client.put("/api/madplan/day", json={"day": _d(1), "dishId": 99999}).status_code == 404
+
+
+def test_favourites_per_person(client):
+    mor = _login(client, "mor", "familie-kode-1")
+    far = _login(client, "far", "familie-kode-2")
+    a, b = _dish(client, "Lasagne"), _dish(client, "Tacos")
+    for c in (mor, far):
+        assert c.put(f"/api/madplan/favorites/{a['id']}", json={"on": True}).json() == {"favorite": True}
+    mor.put(f"/api/madplan/favorites/{b['id']}", json={"on": True})
+    mine = far.get("/api/madplan/dishes", params={"favorites": "mine"}).json()["dishes"]
+    assert [d["name"] for d in mine] == ["Lasagne"] and mine[0]["favorite"]
+    fam = client.get("/api/madplan/dishes", params={"favorites": "family"}).json()["dishes"]
+    assert [d["name"] for d in fam] == ["Lasagne", "Tacos"] and fam[0]["favoredBy"] == ["far", "mor"]
+    assert not fam[0]["favorite"]                                     # not the admin's own
+    far.put(f"/api/madplan/favorites/{a['id']}", json={"on": False})
+    assert _dish(client, "Lasagne")["favoredBy"] == ["mor"]
+
+
+def test_suggest_fills_the_empty_days_from_favourites(client):
+    mor = _login(client, "mor", "familie-kode-1")
+    liked = ["Boller i karry", "Spaghetti bolognese", "Tacos", "Kylling i ovn med kartofler",
+             "Laks med ris og broccoli", "Lasagne", "Hjemmelavet pizza", "Chili con carne"]
+    for n in liked:
+        mor.put(f"/api/madplan/favorites/{_dish(client, n)['id']}", json={"on": True})
+    # Eaten last week: not again.
+    client.put("/api/madplan/day", json={"day": (NEXT_MON - timedelta(days=3)).isoformat(),
+                                         "dishId": _dish(client, "Tacos")["id"]})
+    client.put("/api/madplan/day", json={"day": _d(1), "text": "Ude at spise"})
+    w = client.post("/api/madplan/suggest", params={"start": _d(0)}).json()
+    assert w["filled"] == 6 and w["fromFavorites"] == 6
+    assert w["days"][1]["text"] == "Ude at spise" and w["days"][1]["dish"] is None        # left alone
+    picked = [d["dish"] for d in w["days"] if d["dish"]]
+    assert all(p["name"] in liked for p in picked) and "Tacos" not in [p["name"] for p in picked]
+    assert len({p["name"] for p in picked}) == 6                                         # no repeats
+    for d in w["days"][:4]:                                                               # Monday - Thursday
+        if d["dish"]:
+            assert d["dish"]["minutes"] <= 50, d
+    again = client.post("/api/madplan/suggest", params={"start": _d(0)}).json()
+    assert again["filled"] == 0
+
+
+def test_suggest_without_favourites_uses_the_whole_list(client):
+    w = client.post("/api/madplan/suggest", params={"start": _d(0)}).json()
+    assert w["filled"] == 7 and w["fromFavorites"] == 0
+
+
+def test_own_dishes_and_editing_built_in_ones(client):
+    mor = _login(client, "mor", "familie-kode-1")
+    body = {"name": "Mormors kålpølser", "category": "Danske klassikere", "minutes": 40, "servings": 4,
+            "tags": ["hverdag", "rumfart"], "url": "https://example.org/kaal",
+            "items": [{"ingredient": "kål_hvid", "grams": 600},
+                      {"name": "Kålpølser", "grams": 500, "group": "Kød & fisk"}]}
+    d = mor.post("/api/madplan/dishes", json=body).json()
+    assert d["own"] and d["tags"] == ["hverdag"] and [i["name"] for i in d["items"]] == ["Hvidkål", "Kålpølser"]
+    assert any(i["key"] == "egen-kaalpoelser" for i in mor.get("/api/madplan/ingredients").json())
+    assert mor.post("/api/madplan/dishes", json=body).status_code == 400                 # same name
+    for bad in ({**body, "name": "X", "items": [{"ingredient": "kål_hvid", "grams": 0}]},
+                {**body, "name": "Y", "category": "Rumfart"},
+                {**body, "name": "Z", "url": "ftp://x"},
+                {**body, "name": ""}):
+        assert mor.post("/api/madplan/dishes", json=bad).status_code == 400, bad
+    # A built-in dish edited is the family's from then on.
+    b = _dish(client, "Boller i karry")
+    e = mor.put(f"/api/madplan/dishes/{b['id']}", json={**body, "name": "Boller i karry (mors)",
+                                                         "items": [{"ingredient": "porre", "grams": 300}]}).json()
+    assert e["edited"] and e["builtin"] and e["name"] == "Boller i karry (mors)"
+    from app.core import db
+    from app.sections.madplan import madplan
+    with db.connect() as con:
+        madplan.seed(con)                                                                # a catalogue update
+    assert client.get(f"/api/madplan/dishes/{b['id']}").json()["name"] == "Boller i karry (mors)"
+    # Hide a built-in one, show it again; delete an own one.
+    assert mor.delete(f"/api/madplan/dishes/{b['id']}").json() == {"hidden": True}
+    assert all(x["id"] != b["id"] for x in mor.get("/api/madplan/dishes").json()["dishes"])
+    assert any(x["id"] == b["id"] for x in mor.get("/api/madplan/dishes", params={"hidden": True}).json()["dishes"])
+    mor.post(f"/api/madplan/dishes/{b['id']}/unhide")
+    client.put("/api/madplan/day", json={"day": _d(0), "dishId": d["id"]})
+    assert mor.delete(f"/api/madplan/dishes/{d['id']}").json() == {"deleted": True}
+    day = client.get("/api/madplan/week", params={"start": _d(0)}).json()["days"][0]
+    assert day["dish"] is None and day["text"] == "Mormors kålpølser"                   # the day still reads
+
+
+def test_shopping_list_for_the_planned_days(client):
+    frik = _dish(client, "Frikadeller med kartofler og brun sovs")
+    karry = _dish(client, "Boller i karry")
+    client.put("/api/madplan/day", json={"day": _d(0), "dishId": frik["id"]})
+    client.put("/api/madplan/day", json={"day": _d(1), "dishId": karry["id"]})
+    client.put("/api/madplan/day", json={"day": _d(2), "text": "Rester"})
+    s = client.get("/api/madplan/shopping", params={"start": _d(0)}).json()
+    assert s["persons"] == 4 and [x["dish"] for x in s["days"]] == [frik["name"], karry["name"]]
+    groups = {g["group"]: {i["name"]: i for i in g["items"]} for g in s["groups"]}
+    assert groups["Kød & fisk"]["Hakket svine- og kalvekød"]["grams"] == 1000
+    assert groups["Kød & fisk"]["Hakket svine- og kalvekød"]["dishes"] == [frik["name"], karry["name"]]
+    assert groups["Mejeri & æg"]["Æg"]["pieces"] == 2.0
+    assert [g["group"] for g in s["groups"]] == [g for g in
+                                                 ["Frugt & grønt", "Kød & fisk", "Mejeri & æg", "Brød & bageri",
+                                                  "Kolonial", "Frost", "Konserves", "Krydderier & sovse"]
+                                                 if g in groups]
+    assert client.put("/api/madplan/persons", json={"persons": 2}).json() == {"persons": 2}
+    half = client.get("/api/madplan/shopping", params={"start": _d(0)}).json()
+    meat = next(i for g in half["groups"] for i in g["items"] if i["name"] == "Hakket svine- og kalvekød")
+    assert meat["grams"] == 500
+    assert client.put("/api/madplan/persons", json={"persons": 0}).status_code == 400
+    # From Wednesday: only what is left.
+    later = client.get("/api/madplan/shopping", params={"start": _d(0), "frm": _d(1)}).json()
+    assert [x["dish"] for x in later["days"]] == [karry["name"]]
+
+
+# ---- Frida ------------------------------------------------------------------------------------------
+
+FOODS = [  # synthetic values, in the shape of Frida's names
+    (1, "Oksekød, hakket, 8-12 % fedt, rå", "Kød", 180, 20.0, 10.5, 0.0, 0.0),
+    (2, "Kartofler, rå", "Grøntsager", 77, 2.0, 0.1, 16.0, 1.5),
+    (3, "Løg, rå", "Grøntsager", 40, 1.2, 0.1, 8.0, 1.6),
+    (4, "Rødløg, rå", "Grøntsager", 42, 1.3, 0.1, 8.5, 1.7),
+    (5, "Svine- og kalvekød, hakket, rå", "Kød", 200, 18.0, 14.0, 0.0, 0.0),
+    (6, "Æg, høne, hele, rå", "Æg", 140, 12.5, 10.0, 0.5, 0.0),
+    (7, "Hvedemel", "Korn", 345, 11.0, 1.5, 70.0, 3.5),
+    (8, "Mælk, letmælk, 1,5 % fedt", "Mejeri", 46, 3.5, 1.5, 4.7, 0.0),
+    (9, "Porre, rå", "Grøntsager", 31, 1.5, 0.3, 4.5, 2.2),
+]
+
+
+def _frida_xlsx(header_row: int = 2) -> bytes:
+    from openpyxl import Workbook
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Om data"
+    ws.append(["Frida - test"])
+    data = wb.create_sheet("Data")
+    for _ in range(header_row - 1):
+        data.append(["Fødevaredata (syntetisk)"])
+    data.append(["FødevareID", "FødevareNavn", "FødevareGruppe", "Energi (kcal)", "Energi (kJ)", "Protein",
+                 "Fedt", "Fedtsyrer, mættede", "Kulhydrat, tilgængelig", "Sukkerarter, tilsatte", "Kostfibre"])
+    for fid, name, grp, kcal, prot, fat, carb, fib in FOODS:
+        data.append([fid, name, grp, kcal, round(kcal * 4.184), prot, fat, 1.0, carb, 0.5, fib])
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
+def _frida_long_csv() -> bytes:
+    lines = ["FoodID;FoodName;ParameterName;ResVal"]
+    for fid, name, _g, kcal, prot, fat, carb, fib in FOODS:
+        for p, v in (("Energy (kJ)", round(kcal * 4.184)), ("Protein", prot), ("Fat, total", fat),
+                     ("Carbohydrate, available", carb), ("Dietary fibre", fib)):
+            lines.append(f"{fid};{name};{p};{str(v).replace('.', ',')}")
+    return ("\n".join(lines)).encode("utf-8")
+
+
+def test_frida_import_matches_and_counts(client):
+    assert client.get("/api/madplan/admin/frida").json()["foods"] == 0
+    r = client.post("/api/madplan/admin/frida", files={"file": ("Frida.xlsx", _frida_xlsx(), "application/octet-stream")})
+    assert r.status_code == 200, r.text
+    st = r.json()
+    assert st["foods"] == 9 and st["import"]["layout"] == "wide" and st["autoMatched"] >= 7
+    assert st["import"]["columns"] == ["carbs", "fat", "fiber", "kcal", "kj", "protein"]
+    ing = {i["key"]: i for i in client.get("/api/madplan/admin/ingredients").json()}
+    assert ing["kartofler"]["food"] == "Kartofler, rå" and ing["løg"]["food"] == "Løg, rå"
+    assert ing["hakket_okse"]["food"] == "Oksekød, hakket, 8-12 % fedt, rå"
+    assert ing["hakket_svinekalv"]["food"] == "Svine- og kalvekød, hakket, rå"
+    assert ing["rødløg"]["food"] == "Rødløg, rå" and ing["laks"]["food"] is None
+    # Nutrition per portion of a dish, and how much of it is known.
+    d = client.get(f"/api/madplan/dishes/{_dish(client, 'Boller i karry')['id']}").json()
+    n = d["nutrition"]
+    assert n["matched"] == 6 and n["items"] == 10
+    expected = (500 * 200 + 150 * 40 + 55 * 140 + 70 * 345 + 100 * 46 + 200 * 31) / 100 / 4
+    assert abs(n["kcal"] - expected) < 0.2
+    assert next(i for i in d["items"] if i["ingredient"] == "porre")["food"] == "Porre, rå"
+    # A match by hand stays through a re-import; "auto" gives it back.
+    client.put("/api/madplan/admin/ingredients/løg", json={"fridaId": 4})
+    client.post("/api/madplan/admin/frida", files={"file": ("Frida.xlsx", _frida_xlsx(), "application/octet-stream")})
+    ing = {i["key"]: i for i in client.get("/api/madplan/admin/ingredients").json()}
+    assert ing["løg"]["food"] == "Rødløg, rå" and ing["løg"]["manual"]
+    assert client.put("/api/madplan/admin/ingredients/løg", json={"auto": True}).json()["food"] == "Løg, rå"
+    assert client.put("/api/madplan/admin/ingredients/løg", json={"fridaId": 999}).status_code == 404
+    assert [f["name"] for f in client.get("/api/madplan/admin/foods", params={"q": "løg rå"}).json()] \
+        == ["Løg, rå", "Rødløg, rå"]
+    unmatched = client.get("/api/madplan/admin/ingredients", params={"only": "unmatched"}).json()
+    assert unmatched and all(i["food"] is None for i in unmatched)
+
+
+def test_frida_long_format_and_bad_files(client):
+    r = client.post("/api/madplan/admin/frida", files={"file": ("frida.csv", _frida_long_csv(), "text/csv")})
+    assert r.status_code == 200, r.text
+    st = r.json()
+    assert st["foods"] == 9 and st["import"]["layout"] == "long"
+    from app.sections.madplan import madplan
+    potato = next(f for f in madplan.search_foods("kartofler"))
+    assert potato["kcal"] == round(round(77 * 4.184) / 4.184, 1) and potato["carbs"] == 16.0
+    for name, data, why in (("x.csv", b"a;b;c\n1;2;3\n", "food name"),
+                            ("x.csv", "Fødevarenavn;Farve\nKartofler;gul\n".encode(), "nutrient"),
+                            ("x.xlsx", b"PK\x03\x04garbage", "Excel")):
+        r = client.post("/api/madplan/admin/frida", files={"file": (name, data, "text/csv")})
+        assert r.status_code == 400 and why in r.json()["detail"], (name, r.text)
+    assert client.get("/api/madplan/admin/frida").json()["foods"] == 9            # a refused file changes nothing

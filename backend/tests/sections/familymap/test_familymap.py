@@ -58,7 +58,7 @@ def test_every_api_route_outside_fm_refuses_family(client):
     of app.routes, so the old loop never saw a section's routes at all."""
     from app.core import auth
     from app.main import app
-    family_api = ("/api/fm/", "/api/okonomi/", "/api/chat/", "/api/dagbog/", "/api/cyklus/")
+    family_api = ("/api/fm/", "/api/okonomi/", "/api/chat/", "/api/dagbog/", "/api/cyklus/", "/api/madplan/")
     assert auth.family_prefixes() == family_api
     paths = set(app.openapi()["paths"]) | {getattr(r, "path", "") for r in app.routes}
     api = sorted(p for p in paths if p.startswith("/api/"))

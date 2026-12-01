@@ -103,3 +103,20 @@ def test_validation(client, mock_ollama):
     _setup(client, mock_ollama)
     assert client.post("/api/chat/send", json={"message": "  "}).status_code == 400
     assert client.post("/api/chat/send", json={"message": "x" * 1001}).status_code == 400
+
+
+def test_the_conversation_starts_over_every_day(client):
+    """0.6.0 (Søren): "Chattens historik forsvinder når dagen er omme"."""
+    from datetime import datetime, timedelta, timezone
+    from app.core import db
+    from app.sections.chat import chat
+    uid = client.get("/api/auth/status").json()["user"]["id"]
+    chat.add_message(uid, "user", "I dag")
+    yesterday = (datetime.now(timezone.utc) - timedelta(days=1, hours=1)).isoformat()
+    with db.connect() as con:
+        con.execute("INSERT INTO chat_messages (user_id, role, content, places, meta, archived, created_at)"
+                    " VALUES (?, 'user', 'I går', '[]', '{}', 0, ?)", (uid, yesterday))
+    v = client.get("/api/chat/state").json()
+    assert [m["content"] for m in v["messages"]] == ["I dag"]
+    chat._jobs[uid] = {"state": "done", "finishedAt": datetime.now().timestamp() - 2 * 86400, "text": "x"}
+    assert client.get("/api/chat/state").json()["job"] is None

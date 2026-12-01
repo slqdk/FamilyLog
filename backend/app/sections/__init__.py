@@ -8,6 +8,7 @@ from .cyklus import SECTION as _cyklus
 from .dagbog import SECTION as _dagbog
 from .familymap import SECTION as _familymap
 from .ledger import SECTION as _ledger
+from .madplan import SECTION as _madplan
 
 # Order matters only for migrations: familymap before chat (chat reads it).
-SECTIONS = [_ledger, _familymap, _chat, _dagbog, _cyklus]
+SECTIONS = [_ledger, _familymap, _chat, _dagbog, _cyklus, _madplan]

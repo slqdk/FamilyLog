@@ -1,0 +1,10 @@
+.mpa .settings-group { max-width: 980px; }
+.mpa-upload { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.mpa-filter { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; flex-wrap: wrap; }
+.mpa-filter input[type="search"] { min-width: 220px; }
+.mpa-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.mpa-table th, .mpa-table td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line, #e3dccb); vertical-align: top; }
+.mpa-table td.none { color: #a8412f; }
+.mpa-table small { color: var(--muted, #7a7563); display: block; }
+.mpa-pick { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+.mpa-pick button { text-align: left; }

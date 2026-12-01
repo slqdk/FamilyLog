@@ -8,11 +8,20 @@ export type HomeRoute =
   | { name: 'cyklus' }
   | { name: 'cyklusDay'; day: string }
   | { name: 'cyklusCal'; month: string | null }
-  | { name: 'cyklusShare' };
+  | { name: 'cyklusShare' }
+  | { name: 'madplan'; tab: MpTab; week: string | null }
+  | { name: 'mpDish'; id: number }
+  | { name: 'mpEdit'; id: number | null };
+
+/** Madplan's pages (0.6.0): the rest of the week, a week to plan, the dishes,
+    the favourites and the shopping list. */
+export type MpTab = 'uge' | 'plan' | 'retter' | 'favoritter' | 'indkob';
 
 /** #/ · #/dagbog · #/dagbog/2026-10-17 · #/dagbog/familien[/<person id>[/statistik]]
     · #/okonomi[/2026-10] · #/cyklus · #/cyklus/dag/2026-10-17
-    · #/cyklus/kalender[/2026-10] · #/cyklus/deling */
+    · #/cyklus/kalender[/2026-10] · #/cyklus/deling
+    · #/madplan · #/madplan/plan[/2026-12-07] · #/madplan/retter · #/madplan/favoritter
+    · #/madplan/indkob[/2026-12-07] · #/madplan/ret/12 · #/madplan/ret/12/rediger · #/madplan/ny */
 export function parseRoute(hash: string): HomeRoute {
   const parts = hash.replace(/^#\/?/, '').split('/').filter(Boolean);
   const isDay = (s: string | undefined) => !!s && /^\d{4}-\d{2}-\d{2}$/.test(s);
@@ -23,6 +32,14 @@ export function parseRoute(hash: string): HomeRoute {
     if (parts[1] === 'kalender') return { name: 'cyklusCal', month: isMonth(parts[2]) ? parts[2] : null };
     if (parts[1] === 'deling') return { name: 'cyklusShare' };
     return { name: 'cyklus' };
+  }
+  if (parts[0] === 'madplan') {
+    if (parts[1] === 'ret' && /^\d+$/.test(parts[2] ?? '')) {
+      return parts[3] === 'rediger' ? { name: 'mpEdit', id: Number(parts[2]) } : { name: 'mpDish', id: Number(parts[2]) };
+    }
+    if (parts[1] === 'ny') return { name: 'mpEdit', id: null };
+    const tab = (['plan', 'retter', 'favoritter', 'indkob'] as const).find((t) => t === parts[1]) ?? 'uge';
+    return { name: 'madplan', tab, week: isDay(parts[2]) ? parts[2] : null };
   }
   if (parts[0] === 'dagbog') {
     if (parts[1] === 'familien') {
@@ -45,6 +62,9 @@ export function routeHash(r: HomeRoute): string {
     case 'cyklusDay': return `#/cyklus/dag/${r.day}`;
     case 'cyklusCal': return r.month ? `#/cyklus/kalender/${r.month}` : '#/cyklus/kalender';
     case 'cyklusShare': return '#/cyklus/deling';
+    case 'madplan': return r.tab === 'uge' ? '#/madplan' : `#/madplan/${r.tab}${r.week ? `/${r.week}` : ''}`;
+    case 'mpDish': return `#/madplan/ret/${r.id}`;
+    case 'mpEdit': return r.id == null ? '#/madplan/ny' : `#/madplan/ret/${r.id}/rediger`;
   }
 }
 

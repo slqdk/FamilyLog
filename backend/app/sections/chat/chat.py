@@ -97,8 +97,25 @@ def _dto(r) -> dict:
             "meta": json.loads(r["meta"] or "{}")}
 
 
+def _midnight_utc() -> str:
+    """Today's local midnight as a UTC timestamp (the container's TZ follows
+    Settings → Time zone)."""
+    from datetime import datetime, timezone
+    local = datetime.now().astimezone()
+    return local.replace(hour=0, minute=0, second=0, microsecond=0).astimezone(timezone.utc).isoformat()
+
+
+def _midnight_ts() -> float:
+    from datetime import datetime
+    return datetime.now().astimezone().replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
+
+
 def messages(user_id: int, limit: int = 60) -> list[dict]:
     with db.connect() as con:
+        # 0.6.0 (Søren): the conversation starts over every day - yesterday's
+        # messages go, so the front page has room for its tiles.
+        con.execute("UPDATE chat_messages SET archived = 1 WHERE user_id = ? AND archived = 0"
+                    " AND created_at < ?", (user_id, _midnight_utc()))
         rows = con.execute(
             "SELECT * FROM chat_messages WHERE user_id = ? AND archived = 0"
             " ORDER BY id DESC LIMIT ?", (user_id, limit)).fetchall()
@@ -130,6 +147,9 @@ def view(user_id: int) -> dict:
     out: dict = {"messages": messages(user_id), "job": None,
                  "model": bool(settings.role_model("chat"))}
     j = _jobs.get(user_id)
+    if j is not None and j.get("finishedAt") and j["finishedAt"] < _midnight_ts():
+        _jobs.pop(user_id, None)            # a finished answer from yesterday
+        j = None
     if j is not None:
         job = {k: v for k, v in j.items() if not k.startswith("_")}
         if j["state"] == "queued":

@@ -5,6 +5,33 @@ Release notes per version for the next chat, newest first. Read the newest
 
 ---
 
+## 0.6.0 - Start here
+
+Madplan (`backend/app/sections/madplan/`, front page `src/home/Madplan.tsx`,
+admin `src/sections/madplan/`). The catalogue is code: `ingredients.py`
+(key | name | shop group | grams per piece | Frida hint) and `dishes.py`
+(name | category | minutes | tags | `key grams, ...` for 4). Migration 1
+creates the tables and calls `madplan.seed(con)`; seeding goes by slug, adds
+new dishes, refreshes built-in ones nobody edited (`edited = 0`) and leaves
+edited, hidden and family dishes alone - a catalogue update is a new
+migration that calls `seed` again. No nutrient values in the repo: they come
+only from the administrator's Frida import (`frida.py`: xlsx/csv, wide or
+long, columns found by name, kJ→kcal) into `madplan_foods`; ingredients get
+`frida_id` from `frida.best_match(hint)` unless `frida_manual`. Nutrition per
+portion = Σ grams × per-100 g / servings over matched ingredients, with
+`matched`/`items`. Access: `require_family` (admin + family; a user account
+403). `suggest` (weights = favourites², no repeat 14 days, Mon-Thu ≤ 50 min,
+no same category twice running) writes straight into the plan.
+`shopping` scales by `madplan_meta.persons`. Tests: `tests/sections/test_madplan.py`
+(synthetic Frida, both layouts) and `src/home/madplan.test.tsx`.
+NOT verified: the real Frida export's column names and how well the name
+matching does on it - Søren's first import is the test.
+
+Chat: `chat.messages()` archives messages from before today's local
+midnight, and `view()` drops a finished job from before midnight.
+
+---
+
 ## 0.5.0 - Start here
 
 Read keys (`core/readkeys.py`, core migration 4): `Authorization: Bearer flk_...`

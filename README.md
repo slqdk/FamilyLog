@@ -3,7 +3,9 @@
 A self-hosted household app. A phone front page at `/` with **Alf** (a local
 model the family can ask anything, that knows the family's places) and the
 **Dagbog** (rate the day), **Økonomi** read on the phone, and **Cyklus** (a
-period log and forecast she shares as she chooses); **FamilyMap** (the
+period log and forecast she shares as she chooses), and the **Madplan** (the
+week's dinners, 170+ Danish dishes, favourites, shopping list, nutrition from
+DTU's Frida); **FamilyMap** (the
 family's own reviews of places, Alf's Atlas at `/fm/`); and **Økonomi** in
 the admin app (bank exports in, exact numbers out).
 The admin app is at `/app/`.

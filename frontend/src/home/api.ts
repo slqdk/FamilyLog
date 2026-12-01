@@ -259,3 +259,52 @@ export const homeApi = {
   photoUrl: (day: string, v: string, user?: number) =>
     `/api/dagbog/photo?day=${day}${user ? `&user=${user}` : ''}&v=${encodeURIComponent(v)}`,
 };
+
+// ---- Madplan (0.6.0) -------------------------------------------------------------------------
+
+export interface MpNutrition { kcal: number; protein: number; fat: number; carbs: number; fiber: number; matched: number; items: number }
+export interface MpItem { ingredient: string; name: string; grams: number; group: string; piece: number; food?: string | null }
+export interface MpDish {
+  id: number; name: string; category: string; minutes: number; tags: string[]; servings: number;
+  builtin: boolean; own: boolean; hidden: boolean; favorite: boolean; favoredBy: string[];
+  nutrition: MpNutrition | null;
+  note?: string; url?: string; edited?: boolean; items?: MpItem[]; lastEaten?: string | null;
+}
+export interface MpDay { day: string; weekday: string; dish: MpDish | null; text: string; note: string; by: string | null }
+export interface MpWeek { start: string; end: string; today: string; days: MpDay[]; persons: number; frida: boolean;
+  filled?: number; fromFavorites?: number }
+export interface MpDishes { dishes: MpDish[]; categories: string[]; tags: string[]; frida: boolean }
+export interface MpShopping {
+  from: string; to: string; persons: number; days: { day: string; dish: string }[];
+  groups: { group: string; items: { name: string; grams: number; pieces: number | null; dishes: string[] }[] }[];
+}
+export interface MpIngredient { key: string; name: string; group: string; piece: number }
+export interface MpDishBody {
+  name: string; category: string; minutes: number; servings: number; tags: string[]; note: string; url: string;
+  items: { ingredient?: string; name?: string; grams: number; group?: string }[];
+}
+
+export const mpApi = {
+  week: (start?: string) => fetch(`/api/madplan/week${start ? `?start=${start}` : ''}`).then(json<MpWeek>),
+  setDay: (day: string, body: { dishId?: number | null; text?: string; note?: string }) =>
+    fetch('/api/madplan/day', send('PUT', { day, ...body })).then(json<MpWeek>),
+  suggest: (start: string) => fetch(`/api/madplan/suggest?start=${start}`, send('POST')).then(json<MpWeek>),
+  shopping: (start: string, frm?: string) =>
+    fetch(`/api/madplan/shopping?start=${start}${frm ? `&frm=${frm}` : ''}`).then(json<MpShopping>),
+  dishes: (p: { q?: string; category?: string; favorites?: '' | 'mine' | 'family'; hidden?: boolean } = {}) => {
+    const qs = new URLSearchParams();
+    if (p.q) qs.set('q', p.q);
+    if (p.category) qs.set('category', p.category);
+    if (p.favorites) qs.set('favorites', p.favorites);
+    if (p.hidden) qs.set('hidden', 'true');
+    return fetch(`/api/madplan/dishes?${qs}`).then(json<MpDishes>);
+  },
+  dish: (id: number) => fetch(`/api/madplan/dishes/${id}`).then(json<MpDish>),
+  saveDish: (body: MpDishBody, id?: number) =>
+    fetch(id ? `/api/madplan/dishes/${id}` : '/api/madplan/dishes', send(id ? 'PUT' : 'POST', body)).then(json<MpDish>),
+  deleteDish: (id: number) => fetch(`/api/madplan/dishes/${id}`, { method: 'DELETE' }).then(json<{ hidden?: boolean; deleted?: boolean }>),
+  unhide: (id: number) => fetch(`/api/madplan/dishes/${id}/unhide`, send('POST')).then(json<MpDish>),
+  favorite: (id: number, on: boolean) => fetch(`/api/madplan/favorites/${id}`, send('PUT', { on })).then(json<{ favorite: boolean }>),
+  ingredients: () => fetch('/api/madplan/ingredients').then(json<MpIngredient[]>),
+  setPersons: (persons: number) => fetch('/api/madplan/persons', send('PUT', { persons })).then(json<{ persons: number }>),
+};

@@ -2,11 +2,12 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Wordmark } from '../sections/familymap/phone/art';
 import type { FmUser } from '../sections/familymap/phone/types';
-import { homeApi, type CyState, type OkState } from './api';
+import { homeApi, mpApi, type CyState, type MpWeek, type OkState } from './api';
 import { Chat } from './Chat';
 import { CyklusCalendar, CyklusDayPage, CyklusPage, CyklusShare, cyklusTileLine } from './Cyklus';
 import { DagbogPage, isFamily } from './Dagbog';
 import { FamilyPage } from './DagbogFamily';
+import { DishEdit, DishPage, MadplanPage, madplanTileLine } from './Madplan';
 import { OkonomiPage } from './Okonomi';
 import { parseRoute, routeHash, todayLocal, type HomeRoute } from './logic';
 
@@ -53,6 +54,9 @@ export function HomeApp() {
   if (route.name === 'cyklusDay') return <CyklusDayPage day={route.day} />;
   if (route.name === 'cyklusCal') return <CyklusCalendar month={route.month} />;
   if (route.name === 'cyklusShare') return <CyklusShare />;
+  if (route.name === 'madplan') return <MadplanPage tab={route.tab} week={route.week} />;
+  if (route.name === 'mpDish') return <DishPage id={route.id} />;
+  if (route.name === 'mpEdit') return <DishEdit id={route.id} />;
   return <Home me={me} name={name} atlas={atlas} onSignOut={signOut} />;
 }
 
@@ -116,11 +120,14 @@ function Home({ me, name, atlas, onSignOut }: {
 /** The way into the rest. Økonomi (0.3.0) for the grown-ups' accounts and
     the family accounts the administrator gave access; Cyklus for accounts
     set to female, and for anyone a woman shares hers with. */
-export function Shortcuts({ me: _me, atlas }: { me: FmUser; atlas: string }) {
+export function Shortcuts({ me, atlas }: { me: FmUser; atlas: string }) {
   const [filled, setFilled] = useState<boolean | null>(null);
   const [ok, setOk] = useState<OkState | null>(null);
   const [cy, setCy] = useState<CyState | null>(null);
+  const [mp, setMp] = useState<MpWeek | null>(null);
+  const family = isFamily(me.role);
   useEffect(() => {
+    if (family) mpApi.week().then(setMp).catch(() => setMp(null));
     const t = todayLocal();
     homeApi.mine(t, t).then((r) => setFilled(r.days.includes(t))).catch(() => setFilled(null));
     homeApi.okState().then(setOk).catch(() => setOk(null));
@@ -148,6 +155,13 @@ export function Shortcuts({ me: _me, atlas }: { me: FmUser; atlas: string }) {
           <span className="hm-tile-sub">{ok.count ? 'Konti og forbrug' : 'Læs din bank ind'}</span>
         </a>
       )}
+      {family && (
+        <a className="hm-tile" href={routeHash({ name: 'madplan', tab: 'uge', week: null })}>
+          <span className="hm-tile-icon" aria-hidden>🍽️</span>
+          <span className="hm-tile-name">Madplan</span>
+          <span className="hm-tile-sub">{madplanTileLine(mp)}</span>
+        </a>
+      )}
       {cyLine !== null && (
         <a className="hm-tile hm-tile-cy" href={routeHash({ name: 'cyklus' })}>
           <span className="hm-tile-icon" aria-hidden>🌸</span>
@@ -172,6 +186,7 @@ function Menu({ me, onClose, onSignOut, onNewChat }: {
         <button className="fm-drawer-item" onClick={() => { onClose(); onNewChat(); }}>Ny samtale med Alf</button>
         <a className="fm-drawer-item" href={routeHash({ name: 'dagbog', day: null })} onClick={onClose}>Min dagbog</a>
         {isFamily(me.role) && <a className="fm-drawer-item" href={routeHash({ name: 'family', person: null })} onClick={onClose}>Familiens dagbog</a>}
+        {isFamily(me.role) && <a className="fm-drawer-item" href={routeHash({ name: 'madplan', tab: 'uge', week: null })} onClick={onClose}>Madplan</a>}
         <a className="fm-drawer-item" href="/fm/">Alf’s Atlas</a>
         {me.gender === 'female' && <a className="fm-drawer-item" href={routeHash({ name: 'cyklus' })} onClick={onClose}>Cyklus</a>}
         {me.role !== 'family' && <a className="fm-drawer-item" href="/app/">Admin-appen</a>}
