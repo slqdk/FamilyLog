@@ -7,7 +7,7 @@ import { Chat } from './Chat';
 import { CyklusCalendar, CyklusDayPage, CyklusPage, CyklusShare, cyklusTileLine } from './Cyklus';
 import { DagbogPage, isFamily } from './Dagbog';
 import { FamilyPage } from './DagbogFamily';
-import { DishEdit, DishPage, ImportPage, MadplanPage, madplanTileLine } from './Madplan';
+import { DishEdit, DishPage, MadplanPage, NewDish, madplanTileLine } from './Madplan';
 import { OkonomiPage } from './Okonomi';
 import { parseRoute, routeHash, todayLocal, type HomeRoute } from './logic';
 
@@ -56,8 +56,8 @@ export function HomeApp() {
   if (route.name === 'cyklusShare') return <CyklusShare />;
   if (route.name === 'madplan') return <MadplanPage tab={route.tab} week={route.week} />;
   if (route.name === 'mpDish') return <DishPage id={route.id} />;
-  if (route.name === 'mpEdit') return <DishEdit id={route.id} />;
-  if (route.name === 'mpImport') return <ImportPage />;
+  if (route.name === 'mpEdit') return route.id == null ? <NewDish /> : <DishEdit id={route.id} />;
+  if (route.name === 'mpImport') return <NewDish />;
   return <Home me={me} name={name} atlas={atlas} onSignOut={signOut} />;
 }
 

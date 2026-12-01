@@ -35,7 +35,12 @@ from .ingredients import INGREDIENTS
 
 MAX_BYTES = 3 * 1024 * 1024
 TIMEOUT_S = 12
-USER_AGENT = "FamilyLog/0.6 (family meal planner; one recipe at a time)"
+# A browser's own header: several recipe sites hand an unknown client a page
+# without its recipe data (0.6.3, an Arla link came back without any).
+USER_AGENT = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
+              "Chrome/131.0.0.0 Safari/537.36")
+HEADERS = {"User-Agent": USER_AGENT, "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+           "Accept-Language": "da-DK,da;q=0.9,en;q=0.8"}
 
 
 class ImportError_(ValueError):
@@ -53,7 +58,7 @@ async def fetch(url: str) -> str:
         raise ImportError_("Det link kan ikke hentes (ukendt adresse, eller en adresse på husets eget net).")
     try:
         async with httpx.AsyncClient(timeout=TIMEOUT_S, follow_redirects=True, max_redirects=4,
-                                     headers={"User-Agent": USER_AGENT, "Accept": "text/html"}) as client:
+                                     headers=HEADERS) as client:
             async with client.stream("GET", url) as resp:
                 if resp.status_code >= 400:
                     raise ImportError_(f"Siden svarede {resp.status_code} - findes opskriften stadig?")
@@ -72,7 +77,10 @@ async def fetch(url: str) -> str:
 
 # ---- the page's recipe data ----------------------------------------------------------------------
 
-_LD = re.compile(r'<script[^>]+type=["\']application/ld\+json["\'][^>]*>(.*?)</script>', re.S | re.I)
+_LD = re.compile(r'<script[^>]*\btype\s*=\s*["\']?application/ld\+json[^>]*>(.*?)</script>', re.S | re.I)
+_JSON_SCRIPT = re.compile(r'<script[^>]*(?:type\s*=\s*["\']?application/json|id\s*=\s*["\']__NEXT_DATA__)[^>]*>(.*?)</script>',
+                          re.S | re.I)
+_TITLE = re.compile(r"<title[^>]*>(.*?)</title>", re.S | re.I)
 
 
 def _recipes(node) -> list[dict]:
@@ -83,7 +91,7 @@ def _recipes(node) -> list[dict]:
     elif isinstance(node, dict):
         t = node.get("@type")
         types = t if isinstance(t, list) else [t]
-        if "Recipe" in types:
+        if any(str(x).rsplit("/", 1)[-1].rsplit(":", 1)[-1] == "Recipe" for x in types if x):
             out.append(node)
         for key in ("@graph", "mainEntity", "itemListElement"):
             if key in node:
@@ -91,21 +99,89 @@ def _recipes(node) -> list[dict]:
     return out
 
 
-def find_recipe(page: str) -> dict:
-    for block in _LD.findall(page):
-        text = htmlmod.unescape(block.strip()) if "&quot;" in block else block.strip()
+def _json(block: str):
+    text = block.strip()
+    text = re.sub(r"^(<!--|//\s*<!\[CDATA\[|<!\[CDATA\[)", "", text).strip()
+    text = re.sub(r"(-->|//\s*\]\]>|\]\]>)$", "", text).strip()
+    if "&quot;" in text and '"' not in text:
+        text = htmlmod.unescape(text)
+    for attempt in (text, re.sub(r",\s*([}\]])", r"\1", text)):      # a trailing comma
         try:
-            data = json.loads(text)
+            return json.loads(attempt)
         except json.JSONDecodeError:
-            try:
-                data = json.loads(re.sub(r",\s*([}\]])", r"\1", text))    # a trailing comma
-            except json.JSONDecodeError:
-                continue
-        found = _recipes(data)
+            continue
+    return None
+
+
+def _with_ingredients(node, depth: int = 0):
+    """A recipe-like object anywhere in a site's own page data (Next.js and
+    the like): one that has a list of ingredient lines."""
+    if depth > 40:
+        return None
+    if isinstance(node, dict):
+        lines = node.get("recipeIngredient") or node.get("recipeIngredients")
+        if isinstance(lines, list) and lines and all(isinstance(x, str) for x in lines[:5]):
+            return node
+        for v in node.values():
+            if isinstance(v, (dict, list)):
+                found = _with_ingredients(v, depth + 1)
+                if found is not None:
+                    return found
+    elif isinstance(node, list):
+        for v in node[:500]:
+            found = _with_ingredients(v, depth + 1)
+            if found is not None:
+                return found
+    return None
+
+
+_ITEMPROP = re.compile(r'<(\w+)([^>]*\bitemprop\s*=\s*["\']([\w]+)["\'][^>]*)>(.*?)</\1>', re.S | re.I)
+_VOID_ITEMPROP = re.compile(r'<(?:meta|link)\b([^>]*\bitemprop\s*=\s*["\']([\w]+)["\'][^>]*)/?>', re.I)
+_CONTENT = re.compile(r'\bcontent\s*=\s*["\']([^"\']*)["\']', re.I)
+
+
+def _microdata(page: str) -> dict | None:
+    """schema.org/Recipe written as microdata (itemprop=...) instead of JSON-LD."""
+    if not re.search(r'itemtype\s*=\s*["\'][^"\']*schema\.org/Recipe', page, re.I):
+        return None
+    out: dict = {"recipeIngredient": []}
+    found = [(attrs, prop, "") for attrs, prop in _VOID_ITEMPROP.findall(page)]
+    found += [(attrs, prop, inner) for _tag, attrs, prop, inner in _ITEMPROP.findall(page)]
+    for attrs, prop, inner in found:
+        m = _CONTENT.search(attrs)
+        value = m.group(1) if m else _text(inner)
+        if prop in ("recipeIngredient", "ingredients"):
+            out["recipeIngredient"].append(value)
+        elif prop in ("name", "recipeYield", "totalTime", "prepTime", "cookTime", "recipeCategory", "keywords") \
+                and prop not in out:
+            out[prop] = value
+    return out if out["recipeIngredient"] else None
+
+
+def find_recipe(page: str) -> dict:
+    # 1. JSON-LD, as recipe sites write it for search engines.
+    for block in _LD.findall(page):
+        found = _recipes(_json(block))
         if found:
             return found[0]
-    raise ImportError_("Siden har ingen opskriftsdata (schema.org/Recipe), som kan læses. "
-                       "Skriv retten ind selv og sæt linket på.")
+    # 2. Microdata.
+    md = _microdata(page)
+    if md:
+        return md
+    # 3. The site's own page data (a Next.js page that builds the recipe in the browser).
+    for block in _JSON_SCRIPT.findall(page):
+        found = _with_ingredients(_json(block))
+        if found is not None:
+            return found
+    title = _text(_TITLE.search(page).group(1)) if _TITLE.search(page) else ""
+    blocked = re.search(r"captcha|just a moment|cloudflare|enable javascript|access denied|attention required",
+                        page[:20000], re.I)
+    what = (f' Siden FamilyLog fik hed "{title[:80]}" ({len(page) // 1024} kB)' if title
+            else f" Siden FamilyLog fik var {len(page) // 1024} kB uden titel")
+    if blocked:
+        raise ImportError_("Siden afviste FamilyLog (en robot-kontrol)." + what + ". Skriv retten ind selv og sæt linket på.")
+    raise ImportError_("Siden har ingen opskriftsdata (schema.org/Recipe), som kan læses." + what
+                       + ". Skriv retten ind selv og sæt linket på.")
 
 
 def _text(v) -> str:
@@ -261,7 +337,7 @@ def _category(name: str, keys: list[str], recipe: dict) -> str:
 async def preview(url: str) -> dict:
     page = await fetch(url)
     r = find_recipe(page)
-    name = _text(r.get("name"))[:120]
+    name = _text(r.get("name") or r.get("title") or r.get("headline"))[:120]
     if not name:
         raise ImportError_("Opskriften på siden har intet navn.")
     lines = r.get("recipeIngredient") or r.get("ingredients") or []

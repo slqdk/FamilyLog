@@ -5,6 +5,21 @@ Release notes per version for the next chat, newest first. Read the newest
 
 ---
 
+## 0.6.3 - Start here
+
+`recipe_import.find_recipe`: JSON-LD (tolerant `_LD`, `_json` strips
+CDATA/comments, `@type` may be a full URL), then microdata (`_microdata`,
+also void `<meta itemprop content>`), then `application/json` /
+`__NEXT_DATA__` scripts searched for an object with `recipeIngredient`;
+the failure message carries the page title/size and flags a robot check.
+Fetch uses browser headers (`HEADERS`). Front page: `NewDish` = the dish
+form with `ImportBox` on top (`DishEdit` takes `top`); `#/madplan/importer`
+still opens it. Dish items carry `kcal` (grams × Frida kcal / 100).
+The Arla link that failed in 0.6.2 is NOT re-tested here (no access to
+arla.dk from the build container).
+
+---
+
 ## 0.6.2 - Start here
 
 `frida._fcdb()`: DTU's FCDB_x.y_Dataset.xlsx (DTU Data, doi 10.11583/DTU.32312844,

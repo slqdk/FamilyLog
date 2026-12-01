@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { mpApi, type MpDish, type MpWeek } from './api';
-import { DishPage, ImportPage, MadplanPage, grams, madplanTileLine } from './Madplan';
+import { DishPage, MadplanPage, NewDish, grams, madplanTileLine } from './Madplan';
 import { addDays, parseRoute, routeHash, todayLocal, weekStart } from './logic';
 
 const dish = (id: number, name: string, more: Partial<MpDish> = {}): MpDish => ({
@@ -82,7 +82,7 @@ describe('Madplan', () => {
     expect(screen.getByText(/for 8 af 10 ingredienser/)).toBeInTheDocument();
   });
 
-  it('imports a recipe from a link into the dish form, to check before saving (0.6.1)', async () => {
+  it('a new dish starts with an import from a link, filling the form to check (0.6.1, 0.6.3)', async () => {
     vi.spyOn(mpApi, 'ingredients').mockResolvedValue([
       { key: 'kyllingebryst', name: 'Kyllingebryst', group: 'Kød & fisk', piece: 150 }]);
     const imp = vi.spyOn(mpApi, 'importRecipe').mockResolvedValue({
@@ -92,9 +92,10 @@ describe('Madplan', () => {
                 matched: 'Kyllingebryst', group: 'Kød & fisk' },
               { line: '2 tsk røget paprika', name: 'røget paprika', grams: 10, ingredient: null, matched: null, group: 'Kolonial' }] });
     const save = vi.spyOn(mpApi, 'saveDish').mockResolvedValue(dish(99, 'Testgryde'));
-    render(<ImportPage />);
+    render(<NewDish />);
+    expect(screen.getByLabelText('Navn')).toHaveValue('');                    // the empty form is there too
     fireEvent.change(screen.getByPlaceholderText('https://www.valdemarsro.dk/…'), { target: { value: 'https://opskrifter.example/t' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Hent opskrift' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Hent' }));
     expect(await screen.findByDisplayValue('Testgryde')).toBeInTheDocument();
     expect(imp).toHaveBeenCalledWith('https://opskrifter.example/t');
     expect(screen.getByText(/Fra opskrifter.example:/)).toBeInTheDocument();

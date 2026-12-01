@@ -233,7 +233,9 @@ def test_frida_import_matches_and_counts(client):
     assert n["matched"] == 6 and n["items"] == 10
     expected = (500 * 200 + 150 * 40 + 55 * 140 + 70 * 345 + 100 * 46 + 200 * 31) / 100 / 4
     assert abs(n["kcal"] - expected) < 0.2
-    assert next(i for i in d["items"] if i["ingredient"] == "porre")["food"] == "Porre, rå"
+    porre = next(i for i in d["items"] if i["ingredient"] == "porre")
+    assert porre["food"] == "Porre, rå" and porre["kcal"] == 62                         # 200 g × 31 kcal/100 g
+    assert next(i for i in d["items"] if i["ingredient"] == "bouillon")["kcal"] is None
     # A match by hand stays through a re-import; "auto" gives it back.
     client.put("/api/madplan/admin/ingredients/løg", json={"fridaId": 4})
     client.post("/api/madplan/admin/frida", files={"file": ("Frida.xlsx", _frida_xlsx(), "application/octet-stream")})
@@ -381,3 +383,29 @@ def test_frida_from_dtus_own_dataset_file(client):
     assert potato["group"] == "Grøntsager (gruppe)"
     d = client.get(f"/api/madplan/dishes/{_dish(client, 'Boller i karry')['id']}").json()
     assert d["nutrition"]["matched"] == 6 and "version 9.9" in d["credit"]
+
+
+def test_recipe_data_in_the_other_shapes_sites_use():
+    """0.6.3 (an Arla link found no recipe): JSON-LD written loosely, microdata,
+    a Next.js page's own data - and a page without any says what it got."""
+    from app.sections.madplan.recipe_import import ImportError_, find_recipe
+    lines = ["1 l mælk", "200 g grødris"]
+    loose = ('<script type=application/ld+json; charset=utf-8>//<![CDATA[\n'
+             '{"@type": "http://schema.org/Recipe", "name": "Grød", "recipeIngredient": ["1 l mælk"],}\n//]]></script>')
+    assert find_recipe(loose)["name"] == "Grød"
+    micro = ('<div itemscope itemtype="https://schema.org/Recipe"><h1 itemprop="name">Grød</h1>'
+             '<meta itemprop="totalTime" content="PT1H"><ul><li itemprop="recipeIngredient">1 l mælk</li>'
+             '<li itemprop="recipeIngredient">200 g grødris</li></ul></div>')
+    r = find_recipe(micro)
+    assert r["name"] == "Grød" and r["totalTime"] == "PT1H" and r["recipeIngredient"] == lines
+    nxt = ('<script id="__NEXT_DATA__" type="application/json">{"props": {"pageProps": {"recipe": '
+           '{"title": "Grød", "recipeIngredient": ["1 l mælk", "200 g grødris"]}}}}</script>')
+    assert find_recipe(nxt)["recipeIngredient"] == lines
+    for page, why in (("<html><head><title>Just a moment...</title></head></html>", "robot-kontrol"),
+                      ("<html><head><title>Risengrød | Testsite</title></head><body>x</body></html>",
+                       'hed "Risengrød | Testsite"')):
+        try:
+            find_recipe(page)
+            raise AssertionError("no recipe expected")
+        except ImportError_ as exc:
+            assert why in str(exc), str(exc)

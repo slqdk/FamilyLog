@@ -2,6 +2,22 @@
 
 Newest first. **ACTION REQUIRED** marks steps to do by hand.
 
+## 0.6.3 - 2026-12-01
+
+**ACTION REQUIRED**: `cd /opt/familylog && bash update.sh`.
+
+- **Import is part of "Ny ret"**: the page starts with "Har du et link til
+  opskriften?" - the link fills in the form below; or write the dish in.
+- **More recipe pages work**: the page is asked for as a browser asks
+  (some sites hand an unknown client a page without the recipe), JSON-LD
+  written loosely (no quotes, CDATA, a full schema.org address as type),
+  recipes written as microdata, and a site's own page data (Next.js).
+  When there is still nothing, the message says what page FamilyLog got
+  (its title and size) and whether it was a robot check.
+- **A dish shows what each ingredient adds**: its Frida food and kcal under
+  every ingredient, "Ikke i Frida" where there is none - so a wrong match
+  (a dry stock cube for a litre of stock, say) shows itself.
+
 ## 0.6.2 - 2026-12-01
 
 Frida: DTU's own dataset file.

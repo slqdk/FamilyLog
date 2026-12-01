@@ -197,7 +197,10 @@ def _dish_dto(r, items: list[dict], favs: list[dict], me: int, foods: dict, have
            "nutrition": _nutrition(items, r["servings"], foods, have_frida)}
     if full:
         out.update(note=r["note"] or "", url=r["url"] or "", edited=bool(r["edited"]),
-                   items=[{**it, "food": foods[it["ingredient"]]["name"] if it["ingredient"] in foods else None}
+                   items=[{**it, "food": foods[it["ingredient"]]["name"] if it["ingredient"] in foods else None,
+                           # 0.6.3: what each ingredient adds, so a wrong Frida match shows itself
+                           "kcal": round(it["grams"] * foods[it["ingredient"]]["kcal"] / 100)
+                           if it["ingredient"] in foods and foods[it["ingredient"]]["kcal"] is not None else None}
                           for it in items])
     return out
 

@@ -263,7 +263,9 @@ export const homeApi = {
 // ---- Madplan (0.6.0) -------------------------------------------------------------------------
 
 export interface MpNutrition { kcal: number; protein: number; fat: number; carbs: number; fiber: number; matched: number; items: number }
-export interface MpItem { ingredient: string; name: string; grams: number; group: string; piece: number; food?: string | null }
+export interface MpItem { ingredient: string; name: string; grams: number; group: string; piece: number; food?: string | null;
+  /** kcal this ingredient adds to the whole dish (Frida) */
+  kcal?: number | null }
 export interface MpDish {
   id: number; name: string; category: string; minutes: number; tags: string[]; servings: number;
   builtin: boolean; own: boolean; hidden: boolean; favorite: boolean; favoredBy: string[];

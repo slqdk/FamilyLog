@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import {
   mpApi, type MpDay, type MpDish, type MpDishBody, type MpDishes, type MpImport, type MpIngredient, type MpShopping,
@@ -274,8 +274,6 @@ function DishList() {
                value={q} onChange={(e) => setQ(e.target.value)} />
         <a className="fm-primary mp-new" href={routeHash({ name: 'mpEdit', id: null })}>+ Ny ret</a>
       </div>
-      <p className="mp-pad mp-import-link">
-        <a href={routeHash({ name: 'mpImport' })}>Importér en opskrift fra et link (fx Valdemarsro) →</a></p>
       <div className="mp-cats" role="group" aria-label="Kategori">
         <button className={cat === '' ? 'on' : ''} onClick={() => setCat('')}>Alle</button>
         {r?.categories.map((c) => <button key={c} className={cat === c ? 'on' : ''} onClick={() => setCat(c)}>{c}</button>)}
@@ -377,7 +375,11 @@ export function DishPage({ id }: { id: number }) {
               <h2 className="hm-field-label">Ingredienser til {d.servings} personer</h2>
               {(d.items ?? []).length === 0 && <p className="fm-note">Ingen ingredienser skrevet på.</p>}
               <ul>{(d.items ?? []).map((it, i) => (
-                <li key={i}><span>{it.name}</span><b>{grams(it.grams)}{it.piece ? ` (≈ ${Math.max(1, Math.round(it.grams / it.piece))} stk)` : ''}</b></li>
+                <li key={i}>
+                  <span>{it.name}
+                    {d.nutrition && <small className="mp-food">{it.food ? `${it.food} · ${it.kcal ?? '?'} kcal` : 'Ikke i Frida - tæller ikke med'}</small>}
+                  </span>
+                  <b>{grams(it.grams)}{it.piece ? ` (≈ ${Math.max(1, Math.round(it.grams / it.piece))} stk)` : ''}</b></li>
               ))}</ul>
             </section>
             {(d.note || d.url) && (
@@ -443,7 +445,7 @@ type Row = { ingredient: string; name: string; grams: string; line?: string };
 const CATS = ['Danske klassikere', 'Kød', 'Kylling', 'Fisk', 'Vegetar', 'Pasta', 'Supper & gryder', 'Fra hele verden', 'Weekend & fest'];
 const TAGS = ['hverdag', 'weekend', 'børn', 'billig', 'fest', 'vegetar'];
 
-export function DishEdit({ id, initial }: { id: number | null; initial?: MpImport }) {
+export function DishEdit({ id, initial, top }: { id: number | null; initial?: MpImport; top?: ReactNode }) {
   const [ings, setIngs] = useState<MpIngredient[]>([]);
   const [f, setF] = useState<Omit<MpDishBody, 'items' | 'minutes' | 'servings'> & { minutes: string; servings: string } | null>(
     initial ? { name: initial.name, category: initial.category, minutes: String(initial.minutes),
@@ -481,9 +483,10 @@ export function DishEdit({ id, initial }: { id: number | null; initial?: MpImpor
 
   return (
     <div className="fm-page hm-page mp-page">
-      <Bar title={initial ? 'Importér opskrift' : id == null ? 'Ny ret' : 'Ret retten'}
+      <Bar title={initial ? 'Ny ret fra et link' : id == null ? 'Ny ret' : 'Ret retten'}
            back={id == null ? routeHash({ name: 'madplan', tab: 'retter', week: null }) : routeHash({ name: 'mpDish', id })} />
       <main className="hm-form">
+        {top}
         {!f && !error && <p className="fm-note mp-pad">Henter…</p>}
         {initial && (
           <section className="fm-sheet mp-imported" aria-label="Importeret">
@@ -559,33 +562,36 @@ export function DishEdit({ id, initial }: { id: number | null; initial?: MpImpor
     own recipe data fills in the dish form - name, time, people and the
     ingredients in grams - to check before saving. One recipe at a time; the
     method and photos stay on the site, the link is kept with the dish. */
-export function ImportPage() {
+export function NewDish() {
+  const [preview, setPreview] = useState<MpImport | null>(null);
+  if (preview) return <DishEdit key={preview.url} id={null} initial={preview} />;
+  return <DishEdit id={null} top={<ImportBox onLoaded={setPreview} />} />;
+}
+
+/** "Ny ret" starts with this (0.6.3, Søren: "Flyt import ind under ny ret"):
+    a link to a recipe fills in the form below. */
+function ImportBox({ onLoaded }: { onLoaded: (p: MpImport) => void }) {
   const [url, setUrl] = useState('');
   const [busy, setBusy] = useState(false);
-  const [preview, setPreview] = useState<MpImport | null>(null);
   const { error, setError, fail } = useErr();
   async function fetchIt(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true); setError(null);
-    try { setPreview(await mpApi.importRecipe(url.trim())); } catch (err) { fail(err); }
+    try { onLoaded(await mpApi.importRecipe(url.trim())); } catch (err) { fail(err); }
     finally { setBusy(false); }
   }
-  if (preview) return <DishEdit key={preview.url} id={null} initial={preview} />;
   return (
-    <div className="fm-page hm-page mp-page">
-      <Bar title="Importér opskrift" back={routeHash({ name: 'madplan', tab: 'retter', week: null })} />
-      <main className="hm-form">
-        <form className="fm-sheet fm-stack" onSubmit={fetchIt}>
-          <label className="fm-field"><span className="fm-label">Link til opskriften</span>
-            <input type="url" inputMode="url" placeholder="https://www.valdemarsro.dk/…" value={url}
-                   onChange={(e) => setUrl(e.target.value)} /></label>
-          <button className="fm-primary" disabled={busy || !url.trim()}>{busy ? 'Henter opskriften…' : 'Hent opskrift'}</button>
-          {error && <p className="fm-error">{error}</p>}
-          <p className="fm-dim mp-small">Virker med sider, der har opskriftsdata til søgemaskiner (schema.org) - det har de
-            fleste opskriftssider. Du ser retten, før den gemmes.</p>
-        </form>
-      </main>
-    </div>
+    <form className="fm-sheet fm-stack mp-importbox" onSubmit={fetchIt} aria-label="Importér fra et link">
+      <label className="fm-field"><span className="fm-label">Har du et link til opskriften?</span>
+        <span className="mp-inline">
+          <input type="url" inputMode="url" placeholder="https://www.valdemarsro.dk/…" value={url}
+                 onChange={(e) => setUrl(e.target.value)} />
+          <button className="fm-secondary" disabled={busy || !url.trim()}>{busy ? 'Henter…' : 'Hent'}</button>
+        </span></label>
+      {error && <p className="fm-error">{error}</p>}
+      <p className="fm-dim mp-small">Opskriftens navn, tid og ingredienser fyldes ind herunder, så du kan tjekke dem.
+        Ellers skriv retten ind selv.</p>
+    </form>
   );
 }
 
