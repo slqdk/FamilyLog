@@ -5,6 +5,20 @@ Release notes per version for the next chat, newest first. Read the newest
 
 ---
 
+## 0.6.2 - Start here
+
+`frida._fcdb()`: DTU's FCDB_x.y_Dataset.xlsx (DTU Data, doi 10.11583/DTU.32312844,
+CC BY 4.0) - Data_Table rows 1-4 are headers (Danish name, English name,
+unit, ParameterID), data from row 5 with name in column A and FoodID in C.
+Columns by ParameterID (`FCDB_PARAMS`: kcal 359→356, protein 317→218, carbs
+318→172, fat 141), fibre and anything missing by header name; groups from
+sheet Food (FoodID / FødevareGruppe); version from sheet Readme into
+`credit`, stored in the import info and returned with a dish's nutrition.
+The layout was taken from two public converters of the same file, not from
+the file itself - Søren's first upload verifies it.
+
+---
+
 ## 0.6.1 - Start here
 
 `madplan/recipe_import.py`: `POST /api/madplan/import {url}` → a preview

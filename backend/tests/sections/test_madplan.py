@@ -336,3 +336,48 @@ def test_line_parsing():
     assert parse_line("1½ kg kartofler")["grams"] == 1500
     assert parse_line("1 bundt persille")["ingredient"] == "persille"
     assert parse_line("8 dl vand") is None and parse_line("Salt og peber") is None
+
+
+def _fcdb_xlsx() -> bytes:
+    """A synthetic workbook in the layout of DTU's FCDB_x.y_Dataset.xlsx."""
+    from openpyxl import Workbook
+    wb = Workbook()
+    rd = wb.active
+    rd.title = "Readme"
+    rd.append(["Den Danske Fødevaredatabase, version 9.9, Maj 2026 (syntetisk testfil)"])
+    food = wb.create_sheet("Food")
+    food.append(["X", "Y", "FoodID", "FødevareNavn", "", "", "", "", "", "", "", "FødevareGruppe"])
+    for fid, name, grp, *_ in FOODS:
+        food.append([None, None, fid, name, None, None, None, None, None, None, None, grp + " (gruppe)"])
+    dt = wb.create_sheet("Data_Table")
+    dt.append(["FødevareNavn", "FoodName", "FoodID", "Energi (kJ)", "Energi, deklaration (kcal)", "Energi (kcal)",
+               "Protein, deklaration", "Protein", "Tilgængelig kulhydrat, deklaration", "Kostfibre", "Fedt"])
+    dt.append(["", "", "", "Energy (kJ)", "Energy, declaration (kcal)", "Energy (kcal)", "Protein, declaration",
+               "Protein", "Carbohydrate, available, declaration", "Dietary fibre", "Fat"])
+    dt.append(["", "", "", "kJ", "kcal", "kcal", "g", "g", "g", "g", "g"])
+    dt.append(["", "", "", 355, 359, 356, 317, 218, 318, 999, 141])
+    for fid, name, _g, kcal, prot, fat, carb, fib in FOODS:
+        # The declaration value is what counts; the plain kcal column has something else on purpose.
+        dt.append([name, name + " (en)", fid, round(kcal * 4.184), kcal, kcal + 1000, prot, prot + 50, carb, fib, fat])
+    dt.append(["Fødevare uden værdier", "", 99, None, None, None, None, None, None, None, None])
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
+def test_frida_from_dtus_own_dataset_file(client):
+    """DTU Data's FCDB_x.y_Dataset.xlsx: read by ParameterID, groups from Food,
+    the version into the credit line (CC BY 4.0) shown with the numbers."""
+    r = client.post("/api/madplan/admin/frida", files={"file": ("FCDB_9.9_Dataset.xlsx", _fcdb_xlsx(), "application/octet-stream")})
+    assert r.status_code == 200, r.text
+    st = r.json()
+    assert st["foods"] == 9 and st["import"]["layout"] == "fcdb"
+    assert st["import"]["columns"] == ["carbs", "fat", "fiber", "kcal", "protein"]
+    assert st["import"]["credit"] == ("Den Danske Fødevaredatabase (fcdb.fooddata.dk), version 9.9, maj 2026, "
+                                      "DTU Fødevareinstituttet - CC BY 4.0")
+    from app.sections.madplan import madplan
+    potato = madplan.search_foods("kartofler")[0]
+    assert (potato["kcal"], potato["protein"], potato["carbs"], potato["fiber"], potato["fat"]) == (77, 2.0, 16.0, 1.5, 0.1)
+    assert potato["group"] == "Grøntsager (gruppe)"
+    d = client.get(f"/api/madplan/dishes/{_dish(client, 'Boller i karry')['id']}").json()
+    assert d["nutrition"]["matched"] == 6 and "version 9.9" in d["credit"]

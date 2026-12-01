@@ -48,13 +48,16 @@ export function MadplanAdmin() {
         <section className="settings-group" data-help="madplan.frida">
           <div className="settings-group-head"><h2>Frida</h2></div>
           <p className="settings-note">
-            Download the data from <a href="https://frida.fooddata.dk" target="_blank" rel="noreferrer">frida.fooddata.dk</a> (Excel
-            or CSV) and upload the file here. A new import replaces the old one; matches set by hand are kept.
+            Download DTU's dataset <b>FCDB_x.y_Dataset.xlsx</b> from{' '}
+            <a href="https://doi.org/10.11583/DTU.32312844" target="_blank" rel="noreferrer">DTU Data (doi.org/10.11583/DTU.32312844)</a>{' '}
+            and upload it here as it is. A table exported from fcdb.fooddata.dk (Excel or CSV) works too. A new import
+            replaces the old one; matches set by hand are kept.
           </p>
           {st && (
             <p className="settings-note">
               {st.foods ? <>{st.foods} foods from <b>{st.import?.file}</b> ({st.import?.layout}, {st.import?.at.slice(0, 10)}).
-                {' '}{st.matched} of {st.ingredients} ingredients have a match.</>
+                {' '}{st.matched} of {st.ingredients} ingredients have a match.
+                {st.import?.credit && <><br /><small>{st.import.credit}</small></>}</>
                 : <b>Not imported yet - the dishes show no nutrition until it is.</b>}
             </p>
           )}

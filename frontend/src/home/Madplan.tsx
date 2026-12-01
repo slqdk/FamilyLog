@@ -430,8 +430,9 @@ function Nutrition({ d }: { d: MpDish }) {
         ))}
       </div>
       <p className="fm-dim mp-small">
-        {n.matched === n.items ? `Fra Frida (DTU) for alle ${n.items} ingredienser.`
-          : `Fra Frida (DTU) for ${n.matched} af ${n.items} ingredienser - resten tæller ikke med.`}</p>
+        {n.matched === n.items ? `Beregnet for alle ${n.items} ingredienser.`
+          : `Beregnet for ${n.matched} af ${n.items} ingredienser - resten tæller ikke med.`}
+        {' '}Kilde: {d.credit || 'Den Danske Fødevaredatabase, DTU Fødevareinstituttet - CC BY 4.0'}.</p>
     </section>
   );
 }

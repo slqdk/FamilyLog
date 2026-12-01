@@ -1,7 +1,7 @@
 /** Madplan's administrator API (FamilyLog 0.6.0): Frida and the ingredient matches. */
 export interface FridaStatus {
   foods: number; ingredients: number; matched: number; autoMatched?: number;
-  import: { file: string; foods: number; layout: string; columns: string[]; at: string } | null;
+  import: { file: string; foods: number; layout: string; columns: string[]; at: string; credit?: string } | null;
 }
 export interface MpAdminIngredient {
   key: string; name: string; group: string; hint: string; fridaId: number | null; food: string | null;

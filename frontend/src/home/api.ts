@@ -269,6 +269,8 @@ export interface MpDish {
   builtin: boolean; own: boolean; hidden: boolean; favorite: boolean; favoredBy: string[];
   nutrition: MpNutrition | null;
   note?: string; url?: string; edited?: boolean; items?: MpItem[]; lastEaten?: string | null;
+  /** the source line Frida's CC BY 4.0 licence asks for */
+  credit?: string;
 }
 export interface MpDay { day: string; weekday: string; dish: MpDish | null; text: string; note: string; by: string | null }
 export interface MpWeek { start: string; end: string; today: string; days: MpDay[]; persons: number; frida: boolean;

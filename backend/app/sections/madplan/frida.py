@@ -10,6 +10,14 @@ export looks like, without knowing its exact layout in advance:
 - **Long**: one row per food and nutrient (food id, food name, parameter
   name, value) - turned into the wide form here.
 - The header may be a few rows down; columns are found by their names.
+- **DTU's own dataset file** (`FCDB_x.y_Dataset.xlsx` from DTU Data,
+  https://doi.org/10.11583/DTU.32312844): the sheet Data_Table with four
+  header rows (Danish name, English name, unit, ParameterID) is read by its
+  ParameterIDs - the declaration values first (kcal 359, protein 317,
+  carbohydrate 318), then the plain ones (356, 218, 172), fat 141 - and the
+  food groups come from the sheet Food. Its version (sheet Readme) goes into
+  the credit line: the data is CC BY 4.0, so the source is named where the
+  numbers are shown.
 
 Only five values per 100 g are kept: kcal, protein, fat, carbohydrate and
 fibre (kJ is turned into kcal when kcal is missing). A file without a food
@@ -125,9 +133,90 @@ def _header_at(rows: list[list]) -> int | None:
     return None
 
 
+FCDB_PARAMS = {"kcal": (359, 356), "protein": (317, 218), "carbs": (318, 172), "fat": (141,)}
+
+
+def _fcdb(data: bytes) -> dict | None:
+    """DTU's dataset workbook (sheet Data_Table) - or None when it is not one."""
+    from openpyxl import load_workbook
+    try:
+        wb = load_workbook(io.BytesIO(data), read_only=True, data_only=True)
+    except Exception:
+        return None
+    try:
+        if "Data_Table" not in wb.sheetnames:
+            return None
+        rows = [list(r) for r in wb["Data_Table"].iter_rows(values_only=True)]
+        groups: dict[str, str] = {}
+        if "Food" in wb.sheetnames:
+            food = [list(r) for r in wb["Food"].iter_rows(values_only=True)]
+            if food:
+                head = [_norm(c) for c in food[0]]
+                fi = next((i for i, h in enumerate(head) if h == "foodid"), None)
+                gi = next((i for i, h in enumerate(head) if h in ("fødevaregruppe", "foodgroup", "food group")), None)
+                if fi is not None and gi is not None:
+                    for r in food[1:]:
+                        if len(r) > max(fi, gi) and r[fi] is not None:
+                            groups[str(r[fi]).strip()] = str(r[gi] or "").strip()
+        version = ""
+        if "Readme" in wb.sheetnames:
+            for r in wb["Readme"].iter_rows(values_only=True):
+                m = re.search(r"version\s+([\d.]+),?\s*([A-Za-zæøåÆØÅ]+\s+\d{4})?", " ".join(str(c or "") for c in r), re.I)
+                if m:
+                    version = m.group(1) + (f", {m.group(2).lower()}" if m.group(2) else "")
+                    break
+    finally:
+        wb.close()
+    if len(rows) < 5:
+        raise Invalid("The sheet Data_Table has no foods.")
+    width = max(len(r) for r in rows)
+    rows = [r + [None] * (width - len(r)) for r in rows]
+    param_row = rows[3]
+
+    def pid(v):
+        try:
+            return int(float(v))
+        except (TypeError, ValueError):
+            return None
+    by_id = {pid(v): i for i, v in enumerate(param_row) if pid(v) is not None}
+    cols: dict[str, list[int]] = {k: [by_id[p] for p in ids if p in by_id] for k, ids in FCDB_PARAMS.items()}
+    # Fibre - and anything the ParameterIDs did not give - by the header names.
+    for i in range(width):
+        w = _which(f"{rows[0][i] or ''}") or _which(f"{rows[1][i] or ''}")
+        if w == "kj":
+            continue
+        if w and not cols.get(w):
+            cols[w] = [i]
+    found = sorted(k for k, v in cols.items() if v)
+    if not found:
+        raise Invalid("Data_Table was found, but none of its columns could be read as energy, protein, fat, "
+                      "carbohydrate or fibre.")
+    foods = []
+    for r in rows[4:]:
+        name, fid = r[0], pid(r[2])
+        if not name or fid is None:
+            continue
+        f = {"id": fid, "name": str(name).strip()[:200], "group": groups.get(str(r[2]).strip(), "")[:120]}
+        for k in NUTRIENTS:
+            f[k] = next((v for v in (_num(r[c]) for c in cols.get(k, [])) if v is not None), None)
+        if any(f[k] is not None for k in NUTRIENTS):
+            foods.append(f)
+    if not foods:
+        raise Invalid("Data_Table was found, but no food in it had values that could be read.")
+    credit = ("Den Danske Fødevaredatabase (fcdb.fooddata.dk)" + (f", version {version}" if version else "")
+              + ", DTU Fødevareinstituttet - CC BY 4.0")
+    return {"foods": foods, "layout": "fcdb", "columns": found, "credit": credit, "version": version}
+
+
 def parse(data: bytes, filename: str = "") -> dict:
     """{"foods": [{id, name, group, kcal, protein, fat, carbs, fiber}], "layout",
-    "columns"} - or Invalid with what was found."""
+    "columns", "credit"} - or Invalid with what was found."""
+    if len(data) > MAX_BYTES:
+        raise Invalid("The file is larger than 60 MB.")
+    if data[:2] == b"PK":
+        fcdb = _fcdb(data)
+        if fcdb is not None:
+            return fcdb
     rows = _rows(data, filename)
     at = _header_at(rows)
     if at is None:
@@ -196,7 +285,8 @@ def parse(data: bytes, filename: str = "") -> dict:
         if f["id"] is None:
             top += 1
             f["id"] = top
-    return {"foods": out, "layout": layout, "columns": found}
+    return {"foods": out, "layout": layout, "columns": found,
+            "credit": "Den Danske Fødevaredatabase (Frida), DTU Fødevareinstituttet - CC BY 4.0"}
 
 
 # ---- matching ingredients to Frida foods ---------------------------------------------------------

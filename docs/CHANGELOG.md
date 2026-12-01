@@ -2,6 +2,21 @@
 
 Newest first. **ACTION REQUIRED** marks steps to do by hand.
 
+## 0.6.2 - 2026-12-01
+
+Frida: DTU's own dataset file.
+
+**ACTION REQUIRED**: `cd /opt/familylog && bash update.sh`. Then download
+**FCDB_x.y_Dataset.xlsx** from DTU Data (https://doi.org/10.11583/DTU.32312844)
+and upload it under admin app → Madplan → Frida.
+
+- The import reads DTU's dataset workbook directly: the sheet Data_Table by
+  its ParameterIDs (declaration values for kcal, protein and carbohydrate,
+  as on a food label, then the plain ones; fat; fibre by its name), food
+  groups from the sheet Food.
+- The source line the CC BY 4.0 licence asks for - with the dataset's
+  version - is shown under every dish's nutrition and in the admin app.
+
 ## 0.6.1 - 2026-12-01
 
 Recipes from a link.

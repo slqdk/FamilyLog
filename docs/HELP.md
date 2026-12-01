@@ -569,9 +569,15 @@ not see the Madplan.
 title: Frida
 where: Madplan
 since: 0.6.0
+changed: 0.6.2
 
-Download the data from frida.fooddata.dk (Excel or CSV) and upload the file.
-The import finds the columns by their names: the food's name (Fødevarenavn /
+Download DTU's dataset **FCDB_x.y_Dataset.xlsx** from DTU Data
+(https://doi.org/10.11583/DTU.32312844) and upload it as it is: its sheet
+Data_Table is read by ParameterID (the declaration values for energy,
+protein and carbohydrate, as on a food label), the food groups come from
+the sheet Food, and the version goes into the source line shown with the
+numbers (the data is CC BY 4.0). A table exported from fcdb.fooddata.dk works
+too: the import finds the columns by their names: the food's name (Fødevarenavn /
 FoodName), its number and group if there, and energy (kcal, or kJ turned into
 kcal), protein, fat, carbohydrate and dietary fibre per 100 g - one row per
 food, or one row per food and nutrient. A file without a name column or

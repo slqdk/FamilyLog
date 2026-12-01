@@ -236,6 +236,13 @@ def dishes(user: dict, q: str = "", category: str = "", favorites: str = "", hid
     return {"dishes": out, "categories": CATEGORIES, "tags": TAGS, "frida": have}
 
 
+def frida_credit() -> str:
+    """The source line the CC BY 4.0 licence asks for, where the numbers are shown."""
+    with db.connect() as con:
+        info = _meta(con, "frida", None) or {}
+    return info.get("credit") or ""
+
+
 def dish(user: dict, dish_id: int) -> dict:
     require_family(user)
     with db.connect() as con:
@@ -248,6 +255,7 @@ def dish(user: dict, dish_id: int) -> dict:
         last = con.execute("SELECT MAX(day) FROM madplan_plan WHERE dish_id = ? AND day <= ?",
                            (dish_id, date.today().isoformat())).fetchone()[0]
     out["lastEaten"] = last
+    out["credit"] = frida_credit() if out["nutrition"] else ""
     return out
 
 
@@ -563,7 +571,7 @@ def import_frida(data: bytes, filename: str) -> dict:
             " VALUES (:id, :name, :group, :kcal, :protein, :fat, :carbs, :fiber)", foods)
         matched = _auto_match(con)
         info = {"file": filename[:200], "foods": len(foods), "layout": parsed["layout"],
-                "columns": parsed["columns"], "at": db.utcnow()}
+                "columns": parsed["columns"], "credit": parsed.get("credit", ""), "at": db.utcnow()}
         _set_meta(con, "frida", info)
     return {**frida_status(), "autoMatched": matched}
 
