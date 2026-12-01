@@ -409,3 +409,42 @@ def test_recipe_data_in_the_other_shapes_sites_use():
             raise AssertionError("no recipe expected")
         except ImportError_ as exc:
             assert why in str(exc), str(exc)
+
+
+def test_recipe_data_in_cms_shapes():
+    """0.6.4 (the Arla page came back whole - 228 kB, right title - but no
+    recipe was read): line breaks inside JSON strings, ingredients as
+    objects in groups, JSON in a React attribute; and the message says what
+    JSON-LD the page had."""
+    from app.sections.madplan.recipe_import import ImportError_, find_recipe
+    broken = ('<script type="application/ld+json">{"@type": "Recipe", "name": "Grød",\n'
+              '"description": "Linje et\nLinje to", "recipeIngredient": ["1 l mælk", "200 g grødris"]}</script>')
+    assert find_recipe(broken)["name"] == "Grød"
+    props = ('{"recipe": {"title": "Grød", "portions": 4, "cookingTime": 60, "ingredients": ['
+             '{"title": "Grød", "ingredients": [{"amount": "1", "unit": "l", "name": "mælk"},'
+             '{"amount": 200, "unit": "g", "name": "grødris"}]},'
+             '{"title": "Servering", "ingredients": [{"amount": "50", "unit": "g", "name": "smør"}]}]}}')
+    import html
+    page = f'<div data-react-props="{html.escape(props)}"></div>'
+    r = find_recipe(page)
+    assert r["recipeIngredient"] == ["1 l mælk", "200 g grødris", "50 g smør"] and r["title"] == "Grød"
+    try:
+        find_recipe('<html><head><title>Grød | Test</title><script type="application/ld+json">'
+                    '{"@type": "WebSite", "name": "Test"}</script></head></html>')
+        raise AssertionError("no recipe expected")
+    except ImportError_ as exc:
+        assert "1 JSON-LD-blok(ke) (WebSite)" in str(exc), str(exc)
+
+
+def test_cms_recipe_preview(client, monkeypatch):
+    import html
+    from app.sections.madplan import recipe_import
+    props = ('{"recipe": {"title": "Grød", "portions": 6, "cookingTime": 60, "ingredients": ['
+             '{"amount": "1", "unit": "l", "name": "mælk"}, {"amount": 200, "unit": "g", "name": "grødris"}]}}')
+
+    async def fake(url):
+        return f'<html><head><title>Grød</title></head><body><div data-props="{html.escape(props)}"></div></body></html>'
+    monkeypatch.setattr(recipe_import, "fetch", fake)
+    p = client.post("/api/madplan/import", json={"url": "https://opskrifter.example/g"}).json()
+    assert (p["name"], p["servings"], p["minutes"]) == ("Grød", 6, 60)
+    assert [(i["grams"], i["ingredient"]) for i in p["items"]] == [(1000, "mælk"), (200, "risengrød_ris")]

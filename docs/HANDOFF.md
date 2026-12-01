@@ -5,6 +5,17 @@ Release notes per version for the next chat, newest first. Read the newest
 
 ---
 
+## 0.6.4 - Start here
+
+`recipe_import`: `_json` uses `strict=False`; `_with_ingredients` also takes
+`ingredients`/`ingredientList` with object items (`_line_of`: amount, unit,
+name) and groups; step 4 reads `data-*='{...}'` attributes; `minutes()` and
+the servings take plain numbers (`cookingTime`, `portions`). The failure
+message lists the page's JSON-LD types - the Arla link's result tells what
+to aim at next if it still fails.
+
+---
+
 ## 0.6.3 - Start here
 
 `recipe_import.find_recipe`: JSON-LD (tolerant `_LD`, `_json` strips

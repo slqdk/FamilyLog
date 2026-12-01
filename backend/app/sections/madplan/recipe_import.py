@@ -80,6 +80,7 @@ async def fetch(url: str) -> str:
 _LD = re.compile(r'<script[^>]*\btype\s*=\s*["\']?application/ld\+json[^>]*>(.*?)</script>', re.S | re.I)
 _JSON_SCRIPT = re.compile(r'<script[^>]*(?:type\s*=\s*["\']?application/json|id\s*=\s*["\']__NEXT_DATA__)[^>]*>(.*?)</script>',
                           re.S | re.I)
+_JSON_ATTR = re.compile(r'\bdata-[\w-]+\s*=\s*\'(\{.*?\})\'|\bdata-[\w-]+\s*=\s*"(\{[^"]*\})"', re.S)
 _TITLE = re.compile(r"<title[^>]*>(.*?)</title>", re.S | re.I)
 
 
@@ -107,21 +108,51 @@ def _json(block: str):
         text = htmlmod.unescape(text)
     for attempt in (text, re.sub(r",\s*([}\]])", r"\1", text)):      # a trailing comma
         try:
-            return json.loads(attempt)
+            # strict=False: line breaks inside strings, which many CMSs write (0.6.4).
+            return json.loads(attempt, strict=False)
         except json.JSONDecodeError:
             continue
     return None
 
 
+def _line_of(item) -> str:
+    """An ingredient given as an object ({amount, unit, name} and the like) as one line."""
+    if isinstance(item, str):
+        return item
+    if not isinstance(item, dict):
+        return ""
+    parts = []
+    for keys in (("amount", "quantity", "qty", "value", "antal", "maengde", "mængde"),
+                 ("unit", "unitName", "enhed", "measure"),
+                 ("name", "ingredient", "ingredientName", "text", "title", "navn", "description")):
+        for k in keys:
+            v = item.get(k)
+            if isinstance(v, dict):
+                v = v.get("name") or v.get("text") or v.get("value")
+            if v not in (None, "") and not isinstance(v, (list, dict)):
+                parts.append(str(v))
+                break
+    return " ".join(parts)
+
+
 def _with_ingredients(node, depth: int = 0):
-    """A recipe-like object anywhere in a site's own page data (Next.js and
-    the like): one that has a list of ingredient lines."""
+    """A recipe-like object anywhere in a site's own page data (Next.js, React
+    props and the like): one with a list of ingredient lines - strings, or
+    objects with an amount, unit and name."""
     if depth > 40:
         return None
     if isinstance(node, dict):
-        lines = node.get("recipeIngredient") or node.get("recipeIngredients")
-        if isinstance(lines, list) and lines and all(isinstance(x, str) for x in lines[:5]):
-            return node
+        lines = (node.get("recipeIngredient") or node.get("recipeIngredients") or node.get("ingredients")
+                 or node.get("ingredientList"))
+        if isinstance(lines, list) and lines:
+            flat = []
+            for x in lines:
+                # Groups: {"title": "Til sovs", "ingredients": [...]}
+                inner = x.get("ingredients") or x.get("items") if isinstance(x, dict) else None
+                flat += inner if isinstance(inner, list) else [x]
+            texts = [s for s in (_line_of(x).strip() for x in flat) if s]
+            if len(texts) >= 2 and sum(bool(re.search(r"[a-zæøå]", s, re.I)) for s in texts) >= 2:
+                return {**node, "recipeIngredient": texts}
         for v in node.values():
             if isinstance(v, (dict, list)):
                 found = _with_ingredients(v, depth + 1)
@@ -173,6 +204,21 @@ def find_recipe(page: str) -> dict:
         found = _with_ingredients(_json(block))
         if found is not None:
             return found
+    # 4. JSON in an attribute (React components: data-react-props='{...}').
+    for a, b in _JSON_ATTR.findall(page):
+        attr = a or b
+        if "ngredien" not in attr:
+            continue
+        found = _with_ingredients(_json(htmlmod.unescape(attr)))
+        if found is not None:
+            return found
+    # Nothing: say what the page had, so the next fix can be aimed.
+    ld = [_json(b) for b in _LD.findall(page)]
+    types = sorted({str(x.get("@type")) for d in ld for x in (d.get("@graph", [d]) if isinstance(d, dict) else
+                                                               d if isinstance(d, list) else []) if isinstance(x, dict)})
+    found_what = (f" Den har {len(ld)} JSON-LD-blok(ke)" + (f" ({', '.join(types)[:120]})" if types else "")
+                  + (f", {sum(x is None for x in ld)} kunne ikke læses" if any(x is None for x in ld) else "")
+                  + "." if ld else " Den har ingen JSON-LD.")
     title = _text(_TITLE.search(page).group(1)) if _TITLE.search(page) else ""
     blocked = re.search(r"captcha|just a moment|cloudflare|enable javascript|access denied|attention required",
                         page[:20000], re.I)
@@ -180,8 +226,8 @@ def find_recipe(page: str) -> dict:
             else f" Siden FamilyLog fik var {len(page) // 1024} kB uden titel")
     if blocked:
         raise ImportError_("Siden afviste FamilyLog (en robot-kontrol)." + what + ". Skriv retten ind selv og sæt linket på.")
-    raise ImportError_("Siden har ingen opskriftsdata (schema.org/Recipe), som kan læses." + what
-                       + ". Skriv retten ind selv og sæt linket på.")
+    raise ImportError_("Siden har ingen opskriftsdata (schema.org/Recipe), som kan læses." + what + "."
+                       + found_what + " Skriv retten ind selv og sæt linket på.")
 
 
 def _text(v) -> str:
@@ -192,8 +238,12 @@ def _text(v) -> str:
     return " ".join(htmlmod.unescape(re.sub(r"<[^>]+>", " ", str(v or ""))).split())
 
 
-def minutes(iso: str | None) -> int | None:
-    """"PT1H30M" -> 90."""
+def minutes(iso) -> int | None:
+    """"PT1H30M" -> 90 (a plain number is minutes)."""
+    if isinstance(iso, (int, float)) and not isinstance(iso, bool):
+        return int(iso) if 0 < iso < 2000 else None
+    if isinstance(iso, str) and iso.strip().isdigit():
+        return int(iso.strip())
     m = re.match(r"^P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?", str(iso or "").strip(), re.I)
     if not m or not any(m.groups()):
         return None
@@ -350,9 +400,11 @@ async def preview(url: str) -> dict:
             skipped.append(_text(raw))
         else:
             items.append(p)
-    total = minutes(r.get("totalTime")) or ((minutes(r.get("prepTime")) or 0) + (minutes(r.get("cookTime")) or 0)) or 30
+    total = (minutes(r.get("totalTime")) or ((minutes(r.get("prepTime")) or 0) + (minutes(r.get("cookTime")) or 0))
+             or minutes(r.get("cookingTime")) or minutes(r.get("time")) or 30)
     cat = _category(name, [i["ingredient"] for i in items if i["ingredient"]], r)
     assert cat in CATEGORIES
-    return {"name": name, "minutes": max(1, min(600, total)), "servings": servings(r.get("recipeYield")),
+    return {"name": name, "minutes": max(1, min(600, total)), "servings": servings(r.get("recipeYield") or r.get("servings") or r.get("portions")
+                                                 or r.get("numberOfServings")),
             "category": cat, "url": url.strip(), "items": items, "skipped": [s for s in skipped if s][:20],
             "source": re.sub(r"^https?://(www\.)?", "", url.strip()).split("/")[0]}

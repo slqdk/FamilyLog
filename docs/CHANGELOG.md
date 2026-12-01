@@ -2,6 +2,19 @@
 
 Newest first. **ACTION REQUIRED** marks steps to do by hand.
 
+## 0.6.4 - 2026-12-01
+
+**ACTION REQUIRED**: `cd /opt/familylog && bash update.sh`, then try the
+Arla link again.
+
+- Recipe import reads more of what sites write (an Arla page came back
+  whole but its recipe was not read): JSON with line breaks inside its
+  texts, ingredients given as objects (amount, unit, name) and in groups
+  ("Til servering"), JSON in a React attribute, and times and portions given
+  as plain numbers.
+- When a page still has no readable recipe, the message says what JSON-LD
+  it had (how many blocks, which types, how many could not be read).
+
 ## 0.6.3 - 2026-12-01
 
 **ACTION REQUIRED**: `cd /opt/familylog && bash update.sh`.
