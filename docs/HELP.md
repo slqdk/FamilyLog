@@ -547,6 +547,7 @@ Settings → Maps.
 title: Madplan
 where: Top bar (administrator)
 since: 0.6.0
+changed: 0.6.1
 
 The family's dinner plan is on the front page (**Madplan**, for the family
 accounts and you): the rest of the week, a week to plan (everyone can change
@@ -555,7 +556,10 @@ favourites (♥), **Foreslå** that fills the empty days from the family's
 favourites (the most liked first, nothing eaten the two weeks before, quick
 dishes Monday-Thursday), and a shopping list for the planned days, grouped
 as in the shop and scaled to the number of people. The family can add
-dishes of their own and change or hide the built-in ones.
+dishes of their own and change or hide the built-in ones, or import one
+from a link (0.6.1): the recipe site's own recipe data fills in the form -
+ingredients in grams - to check before saving; the method stays on the site
+and the link is kept with the dish.
 
 Here in the admin app: **Frida**, DTU's food composition database, for the
 nutrition per portion. A user account is not part of the household and does

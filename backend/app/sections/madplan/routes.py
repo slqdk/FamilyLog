@@ -57,6 +57,18 @@ def madplan_dishes(request: Request, q: str = "", category: str = "", favorites:
     return _call(madplan.dishes, _me(request), q, category, favorites, hidden)
 
 
+@router.post("/api/madplan/import")
+async def madplan_import(request: Request):
+    """A recipe from a link - a preview for the dish form, nothing saved (0.6.1)."""
+    from . import recipe_import
+    _call(madplan.require_family, _me(request))
+    body = await request.json()
+    try:
+        return await recipe_import.preview(str(body.get("url") or ""))
+    except recipe_import.ImportError_ as exc:
+        raise HTTPException(400, str(exc))
+
+
 @router.get("/api/madplan/dishes/{dish_id}")
 def madplan_dish(dish_id: int, request: Request):
     return _call(madplan.dish, _me(request), dish_id)

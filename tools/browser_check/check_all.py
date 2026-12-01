@@ -664,6 +664,13 @@ with sync_playwright() as p:
     nut = fp.locator(".mp-nutrition").inner_text()
     check("the dish has nutrition from Frida, partly", "Pr. person" in nut and "ingredienser" in nut, nut[:200])
     fp.screenshot(path=f"{OUT}/26-madplan-dish.png", full_page=True)
+    # 0.6.1: a recipe from a link - a link into the house's own net is refused, and says so.
+    fp.goto(BASE + "/#/madplan/importer")
+    fp.get_by_placeholder("https://www.valdemarsro.dk/…").fill("http://192.168.1.10/opskrift")
+    fp.get_by_role("button", name="Hent opskrift").click()
+    fp.wait_for_selector(".hm-form .fm-error")
+    check("an import link to the LAN is refused with a reason",
+          "husets eget net" in fp.locator(".hm-form .fm-error").inner_text())
 
     browser.close()
 

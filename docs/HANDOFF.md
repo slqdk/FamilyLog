@@ -5,6 +5,23 @@ Release notes per version for the next chat, newest first. Read the newest
 
 ---
 
+## 0.6.1 - Start here
+
+`madplan/recipe_import.py`: `POST /api/madplan/import {url}` → a preview
+for the dish form, nothing saved. Fetch through `websearch.safe_url` (no
+LAN, checked again after redirects), 3 MB, 12 s; `find_recipe` walks the
+JSON-LD (`@graph`, lists, `@type` as list) for a Recipe; `parse_line`
+turns "1½ kg", "3-4", "2 dl", "1 dåse", "2 fed" into grams (UNITS; a count
+uses the ingredient's grams per piece) and `match_ingredient` picks the
+Madplan ingredient - the LAST word must fit (the Danish head noun: "røget
+paprika" is a paprika), compounds count ("olivenolie" → olie), the name
+counts more than the key. Instructions and images are deliberately not
+read. NOT verified against the real Valdemarsro page (not reachable from
+the build container) - if it is refused (403) or has no JSON-LD, the error
+says so.
+
+---
+
 ## 0.6.0 - Start here
 
 Madplan (`backend/app/sections/madplan/`, front page `src/home/Madplan.tsx`,

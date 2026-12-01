@@ -284,7 +284,14 @@ export interface MpDishBody {
   items: { ingredient?: string; name?: string; grams: number; group?: string }[];
 }
 
+export interface MpImport {
+  name: string; minutes: number; servings: number; category: string; url: string; source: string;
+  items: { line: string; name: string; grams: number; ingredient: string | null; matched: string | null; group: string }[];
+  skipped: string[];
+}
+
 export const mpApi = {
+  importRecipe: (url: string) => fetch('/api/madplan/import', send('POST', { url })).then(json<MpImport>),
   week: (start?: string) => fetch(`/api/madplan/week${start ? `?start=${start}` : ''}`).then(json<MpWeek>),
   setDay: (day: string, body: { dishId?: number | null; text?: string; note?: string }) =>
     fetch('/api/madplan/day', send('PUT', { day, ...body })).then(json<MpWeek>),

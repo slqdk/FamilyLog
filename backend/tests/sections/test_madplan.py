@@ -261,3 +261,78 @@ def test_frida_long_format_and_bad_files(client):
         r = client.post("/api/madplan/admin/frida", files={"file": (name, data, "text/csv")})
         assert r.status_code == 400 and why in r.json()["detail"], (name, r.text)
     assert client.get("/api/madplan/admin/frida").json()["foods"] == 9            # a refused file changes nothing
+
+
+# ---- 0.6.1: a recipe from a link -------------------------------------------------------------------
+
+PAGE = """<html><head><title>Testkøkkenet</title>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [
+ {"@type": "WebPage", "name": "Testkøkkenet"},
+ {"@type": ["Recipe"], "name": "Testgryde med kylling &amp; ris",
+  "recipeYield": ["4", "4 personer"], "prepTime": "PT15M", "cookTime": "PT1H",
+  "recipeCategory": "Aftensmad", "keywords": "gryderet, hverdag",
+  "recipeIngredient": ["600 g kyllingebrystfilet", "1 løg, finthakket", "2 fed hvidløg", "1 dåse hakkede tomater",
+                       "2 dl piskefløde", "½ tsk salt", "Friskkværnet peber", "3-4 gulerødder", "1 spsk olivenolie",
+                       "1 knsp kanel", "Til servering:", "300 g ris", "2 tsk røget paprika"],
+  "recipeInstructions": [{"@type": "HowToStep", "text": "Hemmelig fremgangsmåde fra siden"}],
+  "image": "https://example.org/billede.jpg"}]}
+</script></head><body><h1>Testgryde</h1></body></html>"""
+
+
+def test_a_recipe_from_a_link_becomes_a_dish_form(client, monkeypatch):
+    from app.sections.madplan import recipe_import
+
+    async def fake_fetch(url):
+        assert url == "https://opskrifter.example/testgryde"
+        return PAGE
+    monkeypatch.setattr(recipe_import, "fetch", fake_fetch)
+    mor = _login(client, "mor", "familie-kode-1")
+    r = mor.post("/api/madplan/import", json={"url": "https://opskrifter.example/testgryde"})
+    assert r.status_code == 200, r.text
+    p = r.json()
+    assert p["name"] == "Testgryde med kylling & ris" and p["minutes"] == 75 and p["servings"] == 4
+    assert p["category"] == "Supper & gryder" and p["source"] == "opskrifter.example"
+    got = {i["line"]: (i["grams"], i["ingredient"]) for i in p["items"]}
+    assert got["600 g kyllingebrystfilet"] == (600, "kyllingebryst")
+    assert got["1 løg, finthakket"] == (100, "løg")
+    assert got["2 fed hvidløg"] == (10, "hvidløg")
+    assert got["1 dåse hakkede tomater"] == (400, "hakkede_tomater")
+    assert got["2 dl piskefløde"] == (200, "fløde")
+    assert got["3-4 gulerødder"] == (280, "gulerødder")
+    assert got["1 spsk olivenolie"] == (15, "olie")
+    assert got["2 tsk røget paprika"] == (10, None)                         # a new ingredient when saved
+    assert set(p["skipped"]) == {"½ tsk salt", "Friskkværnet peber", "1 knsp kanel", "Til servering:"}
+    # The method and the photo stay on the site - only the link comes along.
+    assert "Hemmelig fremgangsmåde" not in r.text and "billede.jpg" not in r.text
+    # Saved through the ordinary dish form.
+    d = mor.post("/api/madplan/dishes", json={
+        "name": p["name"], "category": p["category"], "minutes": p["minutes"], "servings": p["servings"],
+        "tags": ["hverdag"], "note": "", "url": p["url"],
+        "items": [{"ingredient": i["ingredient"], "grams": i["grams"]} if i["ingredient"]
+                  else {"name": i["name"], "grams": i["grams"]} for i in p["items"]]}).json()
+    assert d["url"] == "https://opskrifter.example/testgryde" and len(d["items"]) == 9
+
+
+def test_a_link_without_recipe_data_or_to_the_lan_says_why(client, monkeypatch):
+    from app.sections.madplan import recipe_import
+
+    async def no_recipe(url):
+        return "<html><body>Bare en side</body></html>"
+    for url, why in (("ftp://x", "http"), ("http://127.0.0.1:8080/x", "husets eget net"),
+                     ("http://192.168.1.10/opskrift", "husets eget net")):
+        r = client.post("/api/madplan/import", json={"url": url})
+        assert r.status_code == 400 and why in r.json()["detail"], (url, r.text)
+    monkeypatch.setattr(recipe_import, "fetch", no_recipe)
+    r = client.post("/api/madplan/import", json={"url": "https://opskrifter.example/x"})
+    assert r.status_code == 400 and "schema.org/Recipe" in r.json()["detail"]
+    sanne = _login(client, "sanne", "pw-sanne-12345", role="user")
+    assert sanne.post("/api/madplan/import", json={"url": "https://opskrifter.example/x"}).status_code == 403
+
+
+def test_line_parsing():
+    from app.sections.madplan.recipe_import import minutes, parse_line, servings
+    assert minutes("PT1H30M") == 90 and minutes("PT45M") == 45 and minutes("") is None
+    assert servings("6 personer") == 6 and servings(["2", "2 pers"]) == 2 and servings(None) == 4
+    assert parse_line("1½ kg kartofler")["grams"] == 1500
+    assert parse_line("1 bundt persille")["ingredient"] == "persille"
+    assert parse_line("8 dl vand") is None and parse_line("Salt og peber") is None

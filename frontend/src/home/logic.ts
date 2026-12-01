@@ -11,7 +11,8 @@ export type HomeRoute =
   | { name: 'cyklusShare' }
   | { name: 'madplan'; tab: MpTab; week: string | null }
   | { name: 'mpDish'; id: number }
-  | { name: 'mpEdit'; id: number | null };
+  | { name: 'mpEdit'; id: number | null }
+  | { name: 'mpImport' };
 
 /** Madplan's pages (0.6.0): the rest of the week, a week to plan, the dishes,
     the favourites and the shopping list. */
@@ -38,6 +39,7 @@ export function parseRoute(hash: string): HomeRoute {
       return parts[3] === 'rediger' ? { name: 'mpEdit', id: Number(parts[2]) } : { name: 'mpDish', id: Number(parts[2]) };
     }
     if (parts[1] === 'ny') return { name: 'mpEdit', id: null };
+    if (parts[1] === 'importer') return { name: 'mpImport' };
     const tab = (['plan', 'retter', 'favoritter', 'indkob'] as const).find((t) => t === parts[1]) ?? 'uge';
     return { name: 'madplan', tab, week: isDay(parts[2]) ? parts[2] : null };
   }
@@ -65,6 +67,7 @@ export function routeHash(r: HomeRoute): string {
     case 'madplan': return r.tab === 'uge' ? '#/madplan' : `#/madplan/${r.tab}${r.week ? `/${r.week}` : ''}`;
     case 'mpDish': return `#/madplan/ret/${r.id}`;
     case 'mpEdit': return r.id == null ? '#/madplan/ny' : `#/madplan/ret/${r.id}/rediger`;
+    case 'mpImport': return '#/madplan/importer';
   }
 }
 

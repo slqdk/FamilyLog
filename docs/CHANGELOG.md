@@ -2,6 +2,22 @@
 
 Newest first. **ACTION REQUIRED** marks steps to do by hand.
 
+## 0.6.1 - 2026-12-01
+
+Recipes from a link.
+
+**ACTION REQUIRED**: `cd /opt/familylog && bash update.sh`.
+
+- **Madplan → Retter → Importér en opskrift fra et link**: paste a link to a
+  recipe (Valdemarsro, Arla, DK-kogebogen and most recipe sites). The page's
+  own recipe data (schema.org/Recipe) fills in the dish form - name, time,
+  number of people and the ingredients turned into grams and matched to
+  Madplan's ingredients (a new one where none fits) - to check and save.
+  Salt, pepper, water and pinches are left out and listed.
+- One recipe at a time; the method and photos stay on the site, and the
+  dish keeps the link. A page without recipe data, or a link into the
+  house's own net, is refused with the reason.
+
 ## 0.6.0 - 2026-12-01
 
 Madplan - the family's dinner plan. And Alf's conversation starts over every day.
