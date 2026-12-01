@@ -12,7 +12,10 @@ import { addDays, dayTitle, routeHash, todayLocal, weekStart, type MpTab } from 
     "Foreslå" fills the empty days from the family's favourites); 170+
     Danish dishes with ingredients; each person's favourites; and the
     shopping list for what is planned. Nutrition comes from Frida (DTU) once
-    the administrator has imported it - until then the page says so. */
+    the administrator has imported it - until then the page says so.
+    0.7.0: a dish can have a picture - the family's own, or the recipe's
+    from the page it was imported from - shown on the dish, in the list and
+    on the week. */
 
 export function MadplanPage({ tab, week }: { tab: MpTab; week: string | null }) {
   const sub = tab === 'plan' || tab === 'indkob';
@@ -75,6 +78,7 @@ function DishRow({ d, onFav }: { d: MpDish; onFav?: (on: boolean) => void }) {
         <small>{d.category} · {d.minutes} min{kcal ? ` · ${kcal}` : ''}</small>
         {d.favoredBy.length > 0 && <small className="mp-fans">♥ {d.favoredBy.join(', ')}</small>}
       </span>
+      {d.photo && <img className="mp-thumb" src={d.photo.thumb} alt="" loading="lazy" />}
       <Heart dish={d} onChange={(on) => onFav?.(on)} />
     </a>
   );
@@ -115,10 +119,13 @@ function DayCard({ d, today }: { d: MpDay; today: string }) {
   const kcal = d.dish ? kcalLine(d.dish) : null;
   const body = (
     <>
-      <small className="mp-day-when">{title}</small>
-      {name ? <b className="mp-day-dish">{name}</b> : <span className="mp-day-empty">Ingen ret endnu</span>}
-      {d.dish && <small className="mp-day-meta">⏱ {d.dish.minutes} min{kcal ? ` · ${kcal}` : ''}</small>}
-      {d.note && <small className="mp-day-note">{d.note}</small>}
+      <span className="mp-day-text">
+        <small className="mp-day-when">{title}</small>
+        {name ? <b className="mp-day-dish">{name}</b> : <span className="mp-day-empty">Ingen ret endnu</span>}
+        {d.dish && <small className="mp-day-meta">⏱ {d.dish.minutes} min{kcal ? ` · ${kcal}` : ''}</small>}
+        {d.note && <small className="mp-day-note">{d.note}</small>}
+      </span>
+      {d.dish?.photo && <img className="mp-day-pic" src={d.dish.photo.thumb} alt="" loading="lazy" />}
     </>
   );
   return d.dish
@@ -325,13 +332,33 @@ function Favorites() {
   );
 }
 
+/** Said once on the dish's page after saving: the dish is there, but its
+    picture could not be kept (no failure is silent). */
+let afterSave: { id: number; text: string } | null = null;
+
 export function DishPage({ id }: { id: number }) {
   const today = todayLocal();
   const [d, setD] = useState<MpDish | null>(null);
   const [placing, setPlacing] = useState(false);
   const [done, setDone] = useState<string | null>(null);
+  const [picBusy, setPicBusy] = useState(false);
   const { error, setError, fail } = useErr();
-  useEffect(() => { mpApi.dish(id).then(setD).catch(fail); }, [id]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    mpApi.dish(id).then(setD).catch(fail);
+    if (afterSave?.id === id) { setError(afterSave.text); afterSave = null; }
+  }, [id]);                                                           // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function picture(file: File | undefined) {
+    if (!file) return;
+    setPicBusy(true); setError(null);
+    try { setD(await mpApi.uploadPhoto(id, file)); } catch (e) { fail(e); }
+    finally { setPicBusy(false); }
+  }
+  async function noPicture() {
+    setPicBusy(true); setError(null);
+    try { setD(await mpApi.deletePhoto(id)); } catch (e) { fail(e); }
+    finally { setPicBusy(false); }
+  }
   const days = useMemo(() => Array.from({ length: 14 }, (_, i) => addDays(today, i)), [today]);
 
   async function place(day: string) {
@@ -360,6 +387,15 @@ export function DishPage({ id }: { id: number }) {
         {d && (
           <>
             <section className="fm-sheet mp-dish">
+              {d.photo && (
+                <figure className="mp-hero">
+                  <img src={d.photo.url} alt={`Billede af ${d.name}`} />
+                  {d.photo.from && (
+                    <figcaption>Billede fra {d.url
+                      ? <a href={d.url} target="_blank" rel="noreferrer">{d.photo.from}</a> : d.photo.from}</figcaption>
+                  )}
+                </figure>
+              )}
               <div className="mp-dish-head">
                 <h1>{d.name}</h1>
                 <Heart dish={d} onChange={(on) => mpApi.dish(id).then(setD).catch(() => setD({ ...d, favorite: on }))} />
@@ -369,6 +405,14 @@ export function DishPage({ id }: { id: number }) {
               {d.tags.length > 0 && <div className="hm-tags hm-tags-ro">{d.tags.map((t) => <span key={t}>{t}</span>)}</div>}
               {d.favoredBy.length > 0 && <p className="mp-fans">♥ {d.favoredBy.join(', ')}</p>}
               {d.hidden && <p className="fm-dim">Skjult i listen. <button className="fm-link" onClick={() => mpApi.unhide(d.id).then(setD).catch(fail)}>Vis den igen</button></p>}
+              <div className="mp-pic-actions">
+                <label className={`fm-link mp-pic-pick${picBusy ? ' busy' : ''}`}>
+                  {picBusy ? 'Gemmer billedet…' : d.photo ? 'Skift billede' : '📷 Tilføj et billede'}
+                  <input type="file" accept="image/*" hidden disabled={picBusy} aria-label="Billede af retten"
+                         onChange={(e) => { void picture(e.target.files?.[0]); e.target.value = ''; }} />
+                </label>
+                {d.photo && !picBusy && <button className="fm-link" onClick={() => void noPicture()}>Fjern billedet</button>}
+              </div>
             </section>
             <Nutrition d={d} />
             <section className="fm-sheet mp-ingredients" aria-label="Ingredienser">
@@ -377,7 +421,9 @@ export function DishPage({ id }: { id: number }) {
               <ul>{(d.items ?? []).map((it, i) => (
                 <li key={i}>
                   <span>{it.name}
-                    {d.nutrition && <small className="mp-food">{it.food ? `${it.food} · ${it.kcal ?? '?'} kcal` : 'Ikke i Frida - tæller ikke med'}</small>}
+                    {d.nutrition && <small className="mp-food">{it.food
+                      ? `${it.food} · ${it.kcal ?? '?'} kcal${it.eaten != null && it.eaten < 1 ? ` (${Math.round(it.eaten * 100)} % spises)` : ''}`
+                      : 'Ikke i Frida - tæller ikke med'}</small>}
                   </span>
                   <b>{grams(it.grams)}{it.piece ? ` (≈ ${Math.max(1, Math.round(it.grams / it.piece))} stk)` : ''}</b></li>
               ))}</ul>
@@ -441,19 +487,25 @@ function Nutrition({ d }: { d: MpDish }) {
 
 // ---- a dish to write or change -------------------------------------------------------------------
 
-type Row = { ingredient: string; name: string; grams: string; line?: string };
+type Row = { ingredient: string; name: string; grams: string; line?: string; group?: string; guessed?: boolean };
 const CATS = ['Danske klassikere', 'Kød', 'Kylling', 'Fisk', 'Vegetar', 'Pasta', 'Supper & gryder', 'Fra hele verden', 'Weekend & fest'];
 const TAGS = ['hverdag', 'weekend', 'børn', 'billig', 'fest', 'vegetar'];
 
-export function DishEdit({ id, initial, top }: { id: number | null; initial?: MpImport; top?: ReactNode }) {
+export function DishEdit({ id, initial, top, onSaved }: {
+  id: number | null; initial?: MpImport; top?: ReactNode;
+  /** several links being imported: the next one, instead of the dish's page */
+  onSaved?: (d: MpDish) => void;
+}) {
   const [ings, setIngs] = useState<MpIngredient[]>([]);
   const [f, setF] = useState<Omit<MpDishBody, 'items' | 'minutes' | 'servings'> & { minutes: string; servings: string } | null>(
     initial ? { name: initial.name, category: initial.category, minutes: String(initial.minutes),
                 servings: String(initial.servings), tags: ['hverdag'], note: '', url: initial.url }
       : id == null ? { name: '', category: 'Danske klassikere', minutes: '30', servings: '4', tags: ['hverdag'], note: '', url: '' } : null);
   const [rows, setRows] = useState<Row[]>(initial
-    ? initial.items.map((it) => ({ ingredient: it.ingredient ?? '', name: it.matched ?? it.name, grams: String(it.grams), line: it.line }))
+    ? initial.items.map((it) => ({ ingredient: it.ingredient ?? '', name: it.matched ?? it.name, grams: String(it.grams),
+                                   line: it.line, group: it.ingredient ? undefined : it.group, guessed: it.guessed }))
     : id == null ? [{ ingredient: '', name: '', grams: '' }] : []);
+  const [keepPic, setKeepPic] = useState(true);
   const [busy, setBusy] = useState(false);
   const { error, setError, fail } = useErr();
   useEffect(() => { mpApi.ingredients().then(setIngs).catch(fail); }, []);           // eslint-disable-line react-hooks/exhaustive-deps
@@ -473,9 +525,15 @@ export function DishEdit({ id, initial, top }: { id: number | null; initial?: Mp
     try {
       const items = rows.filter((r) => r.name.trim() || r.grams.trim()).map((r) => {
         const known = byName.get(r.name.trim().toLowerCase());
-        return known ? { ingredient: known.key, grams: Number(r.grams) } : { name: r.name.trim(), grams: Number(r.grams) };
+        return known ? { ingredient: known.key, grams: Number(r.grams) }
+          : { name: r.name.trim(), grams: Number(r.grams), group: r.group };
       });
-      const d = await mpApi.saveDish({ ...f, minutes: Number(f.minutes), servings: Number(f.servings), items }, id ?? undefined);
+      const d = await mpApi.saveDish({
+        ...f, minutes: Number(f.minutes), servings: Number(f.servings), items,
+        imageToken: initial?.image && keepPic ? initial.image.token : undefined,
+      }, id ?? undefined);
+      if (onSaved) { onSaved(d); return; }
+      if (d.photoError) afterSave = { id: d.id, text: `Retten er gemt, men billedet kom ikke med: ${d.photoError}` };
       window.location.hash = routeHash({ name: 'mpDish', id: d.id });
     } catch (e) { fail(e); }
     finally { setBusy(false); }
@@ -495,7 +553,15 @@ export function DishEdit({ id, initial, top }: { id: number | null; initial?: Mp
             {initial.servingsGuessed && <p className="mp-warn">Siden siger ikke, hvor mange personer opskriften er til - der står 4. Ret det, hvis det ikke passer.</p>}
             {initial.plain && <p className="fm-dim mp-small">Læst fra sidens tekst - siden har ingen opskriftsdata.</p>}
             {initial.skipped.length > 0 && <p className="fm-dim mp-small">Ikke med: {initial.skipped.join(' · ')}</p>}
-            <p className="fm-dim mp-small">Fremgangsmåden og billederne bliver på siden - linket gemmes med retten.</p>
+            {initial.image && (
+              <label className="mp-import-pic">
+                <img src={mpApi.pendingPicture(initial.image.token)} alt="Opskriftens billede" />
+                <span><input type="checkbox" checked={keepPic} onChange={(e) => setKeepPic(e.target.checked)} />
+                  Tag billedet med <small>fra {initial.image.from}</small></span>
+              </label>
+            )}
+            {initial.imageError && <p className="mp-warn">Billedet kom ikke med: {initial.imageError}</p>}
+            <p className="fm-dim mp-small">Fremgangsmåden bliver på siden - linket gemmes med retten.</p>
           </section>
         )}
         {f && (
@@ -528,12 +594,13 @@ export function DishEdit({ id, initial, top }: { id: number | null; initial?: Mp
               {rows.map((r, i) => (
                 <div key={i} className="mp-edit-row">
                   <input list="mp-ings" placeholder="Ingrediens" aria-label={`Ingrediens ${i + 1}`} value={r.name}
-                         onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, name: e.target.value, ingredient: '' } : x)))} />
+                         onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, name: e.target.value, ingredient: '', group: undefined } : x)))} />
                   <input type="number" inputMode="numeric" placeholder="g" aria-label={`Gram ${i + 1}`} value={r.grams}
-                         onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, grams: e.target.value } : x)))} />
+                         onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, grams: e.target.value, guessed: false } : x)))} />
                   <button className="fm-x" aria-label={`Fjern ingrediens ${i + 1}`}
                           onClick={() => setRows(rows.filter((_, j) => j !== i))}>×</button>
-                  {r.line && <small className="mp-line">“{r.line}”</small>}
+                  {r.line && <small className="mp-line">“{r.line}”{r.guessed && <b> · mængden er et gæt</b>}
+                    {!r.ingredient && r.group && <> · ny ingrediens</>}</small>}
                 </div>
               ))}
               <button className="fm-secondary" onClick={() => setRows([...rows, { ingredient: '', name: '', grams: '' }])}>+ Ingrediens</button>
@@ -558,41 +625,131 @@ export function DishEdit({ id, initial, top }: { id: number | null; initial?: Mp
   );
 }
 
-// ---- a recipe from a link (0.6.1) -----------------------------------------------------------------
+// ---- a recipe from a link (0.6.1), several of them (0.7.0) -----------------------------------------
+
+export const MAX_LINKS = 20;
+
+/** The links in what was pasted: one per line or with spaces between, at most 20, each once. */
+export function linksIn(text: string): string[] {
+  const out: string[] = [];
+  for (const raw of text.split(/\s+/)) {
+    const u = raw.trim().replace(/[,;]+$/, '');
+    if (u && !out.includes(u)) out.push(u);
+  }
+  return out.slice(0, MAX_LINKS);
+}
 
 /** Paste a link to a recipe (Valdemarsro, Arla, DK-kogebogen …): the page's
-    own recipe data fills in the dish form - name, time, people and the
-    ingredients in grams - to check before saving. One recipe at a time; the
-    method and photos stay on the site, the link is kept with the dish. */
+    own recipe data fills in the dish form - name, time, people, the
+    ingredients in grams and the picture - to check before saving. Several
+    links at once (0.7.0, Søren: "Jo flere opskrifter vi kan scrape, jo
+    bedre") are taken one after another: each is checked and saved, or
+    skipped, and the end says what was saved. The method stays on the site;
+    the link is kept with the dish. */
 export function NewDish() {
+  const [links, setLinks] = useState<string[]>([]);
+  const [at, setAt] = useState(0);
   const [preview, setPreview] = useState<MpImport | null>(null);
-  if (preview) return <DishEdit key={preview.url} id={null} initial={preview} />;
-  return <DishEdit id={null} top={<ImportBox onLoaded={setPreview} />} />;
+  const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState<MpDish[]>([]);
+  const { error, setError, fail } = useErr();
+  const many = links.length > 1;
+
+  async function load(list: string[], n: number) {
+    setLinks(list); setAt(n); setPreview(null); setError(null);
+    if (n >= list.length) return;
+    setBusy(true);
+    try { setPreview(await mpApi.importRecipe(list[n])); } catch (e) { fail(e); }
+    finally { setBusy(false); }
+  }
+
+  // One link, as before: the form below is filled in; an error stays by the box.
+  if (!many) {
+    if (preview) return <DishEdit key={preview.url} id={null} initial={preview} />;
+    return <DishEdit id={null} top={<ImportBox busy={busy} error={error} onLinks={(l) => void load(l, 0)} />} />;
+  }
+
+  const bar = (
+    <section className="fm-sheet mp-queue" aria-label="Flere links">
+      <b>Opskrift {Math.min(at + 1, links.length)} af {links.length}</b>
+      <small className="mp-queue-url">{links[at]}</small>
+      {saved.length > 0 && <small>Gemt: {saved.map((d) => d.name).join(' · ')}</small>}
+    </section>
+  );
+  if (at >= links.length) {
+    return (
+      <div className="fm-page hm-page mp-page">
+        <Bar title="Opskrifter fra links" back={routeHash({ name: 'madplan', tab: 'retter', week: null })} />
+        <main className="hm-form">
+          <section className="fm-sheet mp-queue-done" aria-label="Gemte retter">
+            <h2 className="hm-field-label">{saved.length} af {links.length} {links.length === 1 ? 'ret' : 'retter'} gemt</h2>
+            {saved.length === 0 && <p className="fm-note">Ingen af opskrifterne blev gemt.</p>}
+            {saved.map((d) => (
+              <a key={d.id} className="mp-row" href={routeHash({ name: 'mpDish', id: d.id })}>
+                <span className="mp-row-main"><b>{d.name}</b>
+                  <small>{d.category} · {d.minutes} min</small>
+                  {d.photoError && <small className="mp-warn">Billedet kom ikke med: {d.photoError}</small>}</span>
+                {d.photo && <img className="mp-thumb" src={d.photo.thumb} alt="" />}
+              </a>
+            ))}
+          </section>
+          <div className="mp-actions">
+            <a className="fm-primary mp-btn" href={routeHash({ name: 'madplan', tab: 'retter', week: null })}>Til retterne</a>
+          </div>
+        </main>
+      </div>
+    );
+  }
+  if (preview) {
+    return (
+      <DishEdit key={`${at}-${preview.url}`} id={null} initial={preview}
+                onSaved={(d) => { setSaved((x) => [...x, d]); void load(links, at + 1); }}
+                top={<>{bar}<div className="mp-actions"><button className="fm-secondary mp-btn"
+                  onClick={() => void load(links, at + 1)}>Spring denne over</button></div></>} />
+    );
+  }
+  return (
+    <div className="fm-page hm-page mp-page">
+      <Bar title="Opskrifter fra links" back={routeHash({ name: 'madplan', tab: 'retter', week: null })} />
+      <main className="hm-form">
+        {bar}
+        {busy && <p className="fm-note mp-pad">Henter opskriften…</p>}
+        {error && (
+          <section className="fm-sheet fm-stack" aria-label="Kunne ikke hentes">
+            <p className="fm-error">{error}</p>
+            <div className="mp-inline">
+              <button className="fm-secondary" onClick={() => void load(links, at)}>Prøv igen</button>
+              <button className="fm-primary" onClick={() => void load(links, at + 1)}>
+                {at + 1 < links.length ? 'Spring over' : 'Afslut'}</button>
+            </div>
+          </section>
+        )}
+      </main>
+    </div>
+  );
 }
 
 /** "Ny ret" starts with this (0.6.3, Søren: "Flyt import ind under ny ret"):
-    a link to a recipe fills in the form below. */
-function ImportBox({ onLoaded }: { onLoaded: (p: MpImport) => void }) {
-  const [url, setUrl] = useState('');
-  const [busy, setBusy] = useState(false);
-  const { error, setError, fail } = useErr();
-  async function fetchIt(e: React.FormEvent) {
-    e.preventDefault();
-    setBusy(true); setError(null);
-    try { onLoaded(await mpApi.importRecipe(url.trim())); } catch (err) { fail(err); }
-    finally { setBusy(false); }
-  }
+    a link to a recipe fills in the form below - or several links, one per
+    line, taken one at a time. */
+function ImportBox({ busy, error, onLinks }: { busy: boolean; error: string | null; onLinks: (links: string[]) => void }) {
+  const [text, setText] = useState('');
+  const links = linksIn(text);
   return (
-    <form className="fm-sheet fm-stack mp-importbox" onSubmit={fetchIt} aria-label="Importér fra et link">
+    <form className="fm-sheet fm-stack mp-importbox" aria-label="Importér fra et link"
+          onSubmit={(e) => { e.preventDefault(); if (links.length) onLinks(links); }}>
       <label className="fm-field"><span className="fm-label">Har du et link til opskriften?</span>
         <span className="mp-inline">
-          <input type="url" inputMode="url" placeholder="https://www.valdemarsro.dk/…" value={url}
-                 onChange={(e) => setUrl(e.target.value)} />
-          <button className="fm-secondary" disabled={busy || !url.trim()}>{busy ? 'Henter…' : 'Hent'}</button>
+          <textarea rows={links.length > 1 ? Math.min(6, links.length + 1) : 1} inputMode="url" value={text}
+                    placeholder="https://www.valdemarsro.dk/…" aria-label="Link til opskriften"
+                    onChange={(e) => setText(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && links.length === 1) { e.preventDefault(); onLinks(links); } }} />
+          <button className="fm-secondary" disabled={busy || links.length === 0}>
+            {busy ? 'Henter…' : links.length > 1 ? `Hent ${links.length}` : 'Hent'}</button>
         </span></label>
       {error && <p className="fm-error">{error}</p>}
-      <p className="fm-dim mp-small">Opskriftens navn, tid og ingredienser fyldes ind herunder, så du kan tjekke dem.
-        Ellers skriv retten ind selv.</p>
+      <p className="fm-dim mp-small">Opskriftens navn, tid, ingredienser og billede fyldes ind herunder, så du kan tjekke
+        dem. Flere links på én gang: ét pr. linje (højst {MAX_LINKS}) - så får du dem en ad gangen. Ellers skriv retten ind selv.</p>
     </form>
   );
 }

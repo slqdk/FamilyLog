@@ -639,8 +639,10 @@ with sync_playwright() as p:
     wb = Workbook()
     ws = wb.active
     ws.append(["FødevareID", "FødevareNavn", "Energi (kcal)", "Protein", "Fedt", "Kulhydrat, tilgængelig", "Kostfibre"])
-    for row in ((1, "Svine- og kalvekød, hakket, rå", 200, 18, 14, 0, 0), (2, "Porre, rå", 31, 1.5, 0.3, 4.5, 2.2),
-                (3, "Løg, rå", 40, 1.2, 0.1, 8, 1.6), (4, "Ris, hvide, rå", 350, 7, 0.6, 78, 1.3)):
+    # Frida's own names for the foods the catalogue names (0.7.0); the values are made up.
+    for row in ((1, "Kalv- og svinekød, hakket kalv og flæsk, 15-20% fedt, råt", 200, 18, 14, 0, 0),
+                (2, "Porre, rå", 31, 1.5, 0.3, 4.5, 2.2), (3, "Løg, rå", 40, 1.2, 0.1, 8, 1.6),
+                (4, "Ris, polerede, rå", 350, 7, 0.6, 78, 1.3)):
         ws.append(list(row))
     buf = io.BytesIO()
     wb.save(buf)
@@ -648,6 +650,7 @@ with sync_playwright() as p:
     page.wait_for_selector(".nav-btn")
     page.locator(".nav-btn", has_text="Madplan").click()
     page.wait_for_selector("input[aria-label='Frida file']")
+    wait_until(page, lambda: "Not imported yet" in page.locator(".mpa").inner_text())
     check("Frida not imported yet says so", "Not imported yet" in page.locator(".mpa").inner_text())
     page.locator("input[aria-label='Frida file']").set_input_files(
         files=[{"name": "frida-test.xlsx", "mimeType": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -663,7 +666,49 @@ with sync_playwright() as p:
     fp.wait_for_selector(".mp-nutrition")
     nut = fp.locator(".mp-nutrition").inner_text()
     check("the dish has nutrition from Frida, partly", "Pr. person" in nut and "ingredienser" in nut, nut[:200])
+    check("each ingredient says its Frida food", "Kalv- og svinekød, hakket kalv og flæsk" in fp.locator(".mp-ingredients").inner_text(),
+          fp.locator(".mp-ingredients").inner_text()[:200])
     fp.screenshot(path=f"{OUT}/26-madplan-dish.png", full_page=True)
+    # 0.7.0: the family's own picture of a dish - on the dish, in the list, on the week.
+    from PIL import Image, ImageDraw
+    pic = Image.new("RGB", (1600, 1200), (214, 170, 96))
+    draw = ImageDraw.Draw(pic)
+    draw.ellipse((300, 150, 1300, 1050), fill=(245, 240, 228))
+    draw.ellipse((480, 330, 1120, 870), fill=(196, 132, 52))
+    for i in range(7):
+        draw.ellipse((560 + i * 70, 420 + (i % 3) * 110, 660 + i * 70, 520 + (i % 3) * 110), fill=(150, 84, 40))
+    pbuf = io.BytesIO()
+    pic.save(pbuf, "JPEG", quality=88)
+    check("a dish without a picture offers to add one", "Tilføj et billede" in fp.locator(".mp-pic-actions").inner_text())
+    fp.locator("input[aria-label='Billede af retten']").set_input_files(
+        files=[{"name": "boller.jpg", "mimeType": "image/jpeg", "buffer": pbuf.getvalue()}])
+    fp.wait_for_selector(".mp-hero img")
+    wait_until(fp, lambda: fp.evaluate("document.querySelector('.mp-hero img').naturalWidth") > 0)
+    check("the picture is on the dish, made small on the server",
+          fp.evaluate("document.querySelector('.mp-hero img').naturalWidth") == 1400
+          and "Skift billede" in fp.locator(".mp-pic-actions").inner_text(),
+          str(fp.evaluate("document.querySelector('.mp-hero img').naturalWidth")))
+    sw = fp.evaluate("document.documentElement.scrollWidth")
+    check("the dish with its picture fits the phone", sw <= 390, f"scrollWidth {sw}")
+    fp.screenshot(path=f"{OUT}/26b-madplan-dish-picture.png", full_page=True)
+    fp.get_by_role("button", name="Sæt på madplanen").click()
+    fp.get_by_role("button", name="I dag", exact=True).click()
+    fp.wait_for_selector(".mp-done")
+    fp.goto(BASE + "/#/madplan")
+    fp.wait_for_selector(".mp-day-pic")
+    wait_until(fp, lambda: fp.evaluate("document.querySelector('.mp-day-pic').naturalWidth") > 0)
+    check("tonight's dinner shows its picture", fp.locator(".mp-day.mp-today .mp-day-pic").count() == 1
+          and "Boller i karry" in fp.locator(".mp-day.mp-today").inner_text())
+    sw = fp.evaluate("document.documentElement.scrollWidth")
+    check("the week with a picture fits the phone", sw <= 390, f"scrollWidth {sw}")
+    fp.screenshot(path=f"{OUT}/26c-madplan-week-picture.png", full_page=True)
+    fp.goto(BASE + "/#/madplan/retter")
+    fp.get_by_label("Søg ret").fill("karry")
+    wait_until(fp, lambda: fp.locator(".mp-row", has_text="Boller i karry").locator(".mp-thumb").count() == 1)
+    check("the dish list shows the picture, only where there is one",
+          fp.locator(".mp-row .mp-thumb").count() == 1 and fp.locator(".mp-row").count() >= 2,
+          f"{fp.locator('.mp-row .mp-thumb').count()} of {fp.locator('.mp-row').count()}")
+    fp.screenshot(path=f"{OUT}/26d-madplan-list-picture.png")
     # 0.6.1: a recipe from a link - a link into the house's own net is refused, and says so.
     fp.goto(BASE + "/#/madplan/retter")
     fp.locator("a", has_text="+ Ny ret").click()
@@ -674,6 +719,21 @@ with sync_playwright() as p:
     check("an import link to the LAN is refused with a reason",
           "husets eget net" in fp.locator(".mp-importbox .fm-error").inner_text())
     fp.screenshot(path=f"{OUT}/27-madplan-new-dish.png")
+    # 0.7.0: several links at once are taken one at a time - each that fails says why, and the end sums up.
+    fp.get_by_label("Link til opskriften").fill("http://192.168.1.10/a\nhttp://192.168.1.10/b")
+    fp.get_by_role("button", name="Hent 2").click()
+    fp.wait_for_selector(".mp-queue")
+    fp.wait_for_selector(".fm-error")
+    check("several links: the first of two, refused with its reason",
+          "Opskrift 1 af 2" in fp.locator(".mp-queue").inner_text() and "husets eget net" in fp.locator(".fm-error").inner_text(),
+          fp.locator(".mp-queue").inner_text()[:120])
+    fp.screenshot(path=f"{OUT}/27b-madplan-links.png")
+    fp.get_by_role("button", name="Spring over").click()
+    wait_until(fp, lambda: "Opskrift 2 af 2" in fp.locator(".mp-queue").inner_text() and fp.locator(".fm-error").count() == 1)
+    fp.get_by_role("button", name="Afslut").click()
+    fp.wait_for_selector(".mp-queue-done")
+    check("several links: the end says what was saved", "0 af 2 retter gemt" in fp.locator(".mp-queue-done").inner_text(),
+          fp.locator(".mp-queue-done").inner_text()[:120])
 
     browser.close()
 

@@ -13,7 +13,11 @@
   the household's number of people.
 - **Nutrition** per portion from Frida (frida.py), once the administrator
   has imported it - until then the page says so. A dish says how many of its
-  ingredients have a Frida match.
+  ingredients have a Frida match. Each catalogue ingredient names its Frida
+  food (0.7.0); what is bought but not eaten - a chicken's bones, mussel
+  shells - is taken off (ingredients.EATEN).
+- **Pictures** (0.7.0): one per dish - the family's own photo, or the
+  recipe's from the page the dish was imported from (photos.py).
 
 Who: the family accounts and the administrator. A user account is not part
 of the household and is refused.
@@ -22,14 +26,16 @@ from __future__ import annotations
 
 import json
 import random
+import re
 import sqlite3
 from datetime import date, timedelta
 
 from app.core import db
 
-from . import frida
+from . import frida, photos
 from .dishes import CATEGORIES, DISHES, TAGS
 from .ingredients import INGREDIENTS, SHOP_GROUPS
+from .words import key as name_key
 
 FAMILY_ROLES = ("admin", "family")
 WEEKDAYS = ["Mandag", "Tirsdag", "Onsdag", "Torsdag", "Fredag", "Lørdag", "Søndag"]
@@ -80,6 +86,12 @@ def seed(con: sqlite3.Connection) -> dict:
             " ON CONFLICT(key) DO UPDATE SET name=excluded.name, grp=excluded.grp, piece=excluded.piece,"
             " hint=excluded.hint, builtin=1",
             (ing["key"], ing["name"], ing["group"], ing["piece"], ing["hint"]))
+        # The family made this ingredient themselves before the catalogue had it
+        # (Sødmælk, 0.7.0): their dishes move to the catalogue's one.
+        for own in con.execute("SELECT key FROM madplan_ingredients WHERE builtin = 0 AND key <> ?"
+                               " AND name = ? COLLATE NOCASE", (ing["key"], ing["name"])).fetchall():
+            con.execute("UPDATE madplan_items SET ingredient = ? WHERE ingredient = ?", (ing["key"], own["key"]))
+            con.execute("DELETE FROM madplan_ingredients WHERE key = ?", (own["key"],))
     added = 0
     for d in DISHES:
         r = con.execute("SELECT id, edited FROM madplan_dishes WHERE slug = ?", (d["slug"],)).fetchone()
@@ -143,6 +155,12 @@ def _foods_by_key(con) -> dict[str, sqlite3.Row]:
     return {r["key"]: r for r in rows}
 
 
+def _eaten(key: str) -> float:
+    """The share of the bought weight that is eaten (a whole chicken: 65 %)."""
+    ing = INGREDIENTS.get(key)
+    return ing["eaten"] if ing else 1.0
+
+
 def _nutrition(items: list[dict], servings: int, foods: dict, have_frida: bool) -> dict | None:
     if not have_frida or not items:
         return None
@@ -153,9 +171,10 @@ def _nutrition(items: list[dict], servings: int, foods: dict, have_frida: bool) 
         if f is None:
             continue
         known += 1
+        eaten = _eaten(it["ingredient"])
         for k in frida.NUTRIENTS:
             if f[k] is not None:
-                total[k] += it["grams"] * f[k] / 100
+                total[k] += it["grams"] * eaten * f[k] / 100
     s = max(1, servings)
     return {**{k: round(v / s, 1) for k, v in total.items()}, "matched": known, "items": len(items)}
 
@@ -194,15 +213,27 @@ def _dish_dto(r, items: list[dict], favs: list[dict], me: int, foods: dict, have
            "tags": json.loads(r["tags"] or "[]"), "servings": r["servings"], "builtin": bool(r["builtin"]),
            "own": not r["builtin"], "hidden": bool(r["hidden"]),
            "favorite": any(f["id"] == me for f in favs), "favoredBy": [f["name"] for f in favs],
-           "nutrition": _nutrition(items, r["servings"], foods, have_frida)}
+           "nutrition": _nutrition(items, r["servings"], foods, have_frida),
+           "photo": _photo_dto(r)}
     if full:
         out.update(note=r["note"] or "", url=r["url"] or "", edited=bool(r["edited"]),
                    items=[{**it, "food": foods[it["ingredient"]]["name"] if it["ingredient"] in foods else None,
                            # 0.6.3: what each ingredient adds, so a wrong Frida match shows itself
-                           "kcal": round(it["grams"] * foods[it["ingredient"]]["kcal"] / 100)
-                           if it["ingredient"] in foods and foods[it["ingredient"]]["kcal"] is not None else None}
+                           "kcal": round(it["grams"] * _eaten(it["ingredient"]) * foods[it["ingredient"]]["kcal"] / 100)
+                           if it["ingredient"] in foods and foods[it["ingredient"]]["kcal"] is not None else None,
+                           "eaten": _eaten(it["ingredient"])}
                           for it in items])
     return out
+
+
+def _photo_dto(r) -> dict | None:
+    """Where the dish's picture is - the name is in the address, so a new
+    picture is a new address and the old one can be cached for good."""
+    name = r["photo"]
+    if not name:
+        return None
+    base = f"/api/madplan/dishes/{r['id']}/photo?v={name}"
+    return {"url": base, "thumb": base + "&thumb=1", "from": r["photo_from"] or ""}
 
 
 def _have_frida(con) -> bool:
@@ -302,14 +333,15 @@ def _clean_dish(body: dict) -> dict:
             raise Invalid("Mængden skal være 1-20.000 gram.")
         if not key and not new:
             raise Invalid("En ingrediens mangler et navn.")
-        group = it.get("group") if it.get("group") in SHOP_GROUPS else "Kolonial"
+        group = it.get("group") if it.get("group") in SHOP_GROUPS else ""
         clean.append({"ingredient": key, "name": new, "grams": grams, "group": group})
     note = str(body.get("note") or "").strip()[:2000]
     url = str(body.get("url") or "").strip()[:500]
     if url and not url.startswith(("http://", "https://")):
         raise Invalid("Linket skal starte med http:// eller https://.")
     return {"name": name, "category": category, "minutes": minutes, "servings": servings,
-            "tags": tags, "items": clean, "note": note, "url": url}
+            "tags": tags, "items": clean, "note": note, "url": url,
+            "imageToken": str(body.get("imageToken") or "").strip()}
 
 
 def _ingredient_key(con, it: dict) -> str:
@@ -321,16 +353,37 @@ def _ingredient_key(con, it: dict) -> str:
     r = con.execute("SELECT key FROM madplan_ingredients WHERE name = ? COLLATE NOCASE", (it["name"],)).fetchone()
     if r:
         return r["key"]
+    from . import recipe_import
     from .dishes import slug
+    # Another way of writing one that is there ("Kyllingefilet", "hakket okse") is that one.
+    known, _name = recipe_import.match_ingredient(it["name"], own_ingredients(con))
+    if known:
+        return known["key"]
     key = "egen-" + slug(it["name"])
-    match = None
     foods = [dict(f) for f in con.execute("SELECT * FROM madplan_foods").fetchall()]
-    if foods:
-        match = frida.best_match(it["name"], foods)
+    match = frida.best_match(it["name"], foods, whole=True) if foods else None
     con.execute("INSERT OR IGNORE INTO madplan_ingredients (key, name, grp, piece, hint, builtin, frida_id)"
-                " VALUES (?,?,?,0,?,0,?)", (key, it["name"], it["group"], it["name"].lower(),
-                                            match["id"] if match else None))
+                " VALUES (?,?,?,0,?,0,?)", (key, it["name"], it["group"] or recipe_import.guess_group(it["name"]),
+                                            it["name"].lower(), match["id"] if match else None))
     return key
+
+
+def own_ingredients(con=None) -> dict:
+    """The family's own ingredients by their name's key - for the recipe
+    import, so a recipe finds "Kaffefløde" the second time."""
+    def read(c):
+        return {name_key(r["name"]): {"key": r["key"], "name": r["name"], "group": r["grp"], "piece": r["piece"]}
+                for r in c.execute("SELECT key, name, grp, piece FROM madplan_ingredients WHERE builtin = 0")}
+    if con is not None:
+        return read(con)
+    with db.connect() as c:
+        return read(c)
+
+
+def _drop_unused_ingredients(con) -> None:
+    """A family-made ingredient no dish uses any more is gone from the list."""
+    con.execute("DELETE FROM madplan_ingredients WHERE builtin = 0 AND key NOT IN"
+                " (SELECT ingredient FROM madplan_items)")
 
 
 def save_dish(user: dict, body: dict, dish_id: int | None = None) -> dict:
@@ -363,21 +416,91 @@ def save_dish(user: dict, body: dict, dish_id: int | None = None) -> dict:
         for pos, (key, it) in enumerate(zip(keys, d["items"])):
             con.execute("INSERT INTO madplan_items (dish_id, pos, ingredient, grams) VALUES (?,?,?,?)",
                         (dish_id, pos, key, it["grams"]))
-    return dish(user, dish_id)
+        _drop_unused_ingredients(con)
+    out = dish(user, dish_id)
+    if d["imageToken"]:
+        # The recipe's picture, shown in the import form (0.7.0). The dish is saved
+        # either way; a picture that could not be kept is said, not swallowed.
+        try:
+            _set_photo_name(dish_id, photos.adopt(d["imageToken"], dish_id), _host(d["url"]))
+            out = dish(user, dish_id)
+        except photos.NotFound as exc:
+            out["photoError"] = str(exc)
+    return out
 
 
 def delete_dish(user: dict, dish_id: int) -> dict:
     """A family dish goes; a built-in one is hidden (it can be shown again)."""
     require_family(user)
     with db.connect() as con:
-        r = con.execute("SELECT builtin FROM madplan_dishes WHERE id = ?", (dish_id,)).fetchone()
+        r = con.execute("SELECT builtin, photo FROM madplan_dishes WHERE id = ?", (dish_id,)).fetchone()
         if r is None:
             raise NotFound("Retten findes ikke.")
         if r["builtin"]:
             con.execute("UPDATE madplan_dishes SET hidden = 1 WHERE id = ?", (dish_id,))
             return {"hidden": True}
         con.execute("DELETE FROM madplan_dishes WHERE id = ?", (dish_id,))
+        _drop_unused_ingredients(con)
+    photos.remove(r["photo"])
     return {"deleted": True}
+
+
+# ---- pictures (0.7.0) -----------------------------------------------------------------------------
+
+def _host(url: str) -> str:
+    return re.sub(r"^https?://(www\.)?", "", url or "").split("/")[0][:80]
+
+
+def _set_photo_name(dish_id: int, name: str | None, source: str = "") -> None:
+    with db.connect() as con:
+        old = con.execute("SELECT photo FROM madplan_dishes WHERE id = ?", (dish_id,)).fetchone()
+        if old is None:
+            photos.remove(name)
+            raise NotFound("Retten findes ikke.")
+        con.execute("UPDATE madplan_dishes SET photo = ?, photo_from = ? WHERE id = ?", (name, source, dish_id))
+    if old["photo"] and old["photo"] != name:
+        photos.remove(old["photo"])
+
+
+def set_photo(user: dict, dish_id: int, data: bytes) -> dict:
+    """The family's own picture of a dish (a built-in one too)."""
+    require_family(user)
+    with db.connect() as con:
+        if con.execute("SELECT 1 FROM madplan_dishes WHERE id = ?", (dish_id,)).fetchone() is None:
+            raise NotFound("Retten findes ikke.")
+    try:
+        name = photos.store(dish_id, data)
+    except photos.Invalid as exc:
+        raise Invalid(str(exc)) from None
+    _set_photo_name(dish_id, name)
+    return dish(user, dish_id)
+
+
+def remove_photo(user: dict, dish_id: int) -> dict:
+    require_family(user)
+    _set_photo_name(dish_id, None)
+    return dish(user, dish_id)
+
+
+def photo_file(user: dict, dish_id: int, thumb: bool = False):
+    require_family(user)
+    with db.connect() as con:
+        r = con.execute("SELECT photo FROM madplan_dishes WHERE id = ?", (dish_id,)).fetchone()
+    if r is None or not r["photo"]:
+        raise NotFound("Intet billede.")
+    try:
+        return photos.path(r["photo"], thumb)
+    except photos.NotFound as exc:
+        raise NotFound(str(exc)) from None
+
+
+def pending_photo(user: dict, token: str, thumb: bool = False):
+    """An imported picture before its dish is saved."""
+    require_family(user)
+    try:
+        return photos.pending_file(token, thumb)
+    except photos.NotFound as exc:
+        raise NotFound(str(exc)) from None
 
 
 def unhide_dish(user: dict, dish_id: int) -> dict:
@@ -579,14 +702,30 @@ def import_frida(data: bytes, filename: str) -> dict:
     return {**frida_status(), "autoMatched": matched}
 
 
+def _frida_for(ing, foods: list[dict], by_name: dict) -> dict | None:
+    """The Frida food of one ingredient. A catalogue ingredient names its
+    food (ingredients.py): that food when the file has it, else the nearest
+    by that name - and none at all for one the catalogue says Frida has
+    nothing for. The family's own ingredient: a food that begins with its
+    name and has all its words."""
+    if ing["builtin"]:
+        pin = ing["hint"]
+        if not pin:
+            return None
+        return by_name.get(frida.name_key(pin)) or frida.best_match(pin, foods)
+    return frida.best_match(ing["name"], foods, whole=True)
+
+
 def _auto_match(con) -> int:
-    """Every ingredient not matched by hand gets the best-fitting Frida food."""
+    """Every ingredient not matched by hand gets its Frida food."""
     foods = [dict(f) for f in con.execute("SELECT * FROM madplan_foods").fetchall()]
+    by_name = {}
     for f in foods:
-        f["_tokens"] = frida.tokens(f["name"])
+        by_name.setdefault(frida.name_key(f["name"]), f)
     n = 0
-    for ing in con.execute("SELECT key, hint, name FROM madplan_ingredients WHERE frida_manual = 0").fetchall():
-        m = frida.best_match(ing["hint"] or ing["name"], foods)
+    for ing in con.execute("SELECT key, hint, name, builtin FROM madplan_ingredients"
+                           " WHERE frida_manual = 0").fetchall():
+        m = _frida_for(ing, foods, by_name) if foods else None
         con.execute("UPDATE madplan_ingredients SET frida_id = ? WHERE key = ?", (m["id"] if m else None, ing["key"]))
         n += bool(m)
     return n
@@ -598,7 +737,9 @@ def ingredients_admin(only: str = "") -> list[dict]:
             "SELECT i.*, f.name AS food, f.kcal, (SELECT COUNT(*) FROM madplan_items it WHERE it.ingredient = i.key)"
             " AS used FROM madplan_ingredients i LEFT JOIN madplan_foods f ON f.id = i.frida_id"
             " ORDER BY i.name COLLATE NOCASE").fetchall()
-    out = [{"key": r["key"], "name": r["name"], "group": r["grp"], "hint": r["hint"], "fridaId": r["frida_id"],
+    out = [{"key": r["key"], "name": r["name"], "group": r["grp"], "builtin": bool(r["builtin"]),
+            # A catalogue ingredient's hint is the Frida food it names; the family's own have none.
+            "hint": r["hint"] if r["builtin"] else "", "fridaId": r["frida_id"],
             "food": r["food"], "kcal": r["kcal"], "manual": bool(r["frida_manual"]), "used": r["used"]}
            for r in rows]
     if only == "unmatched":
@@ -622,11 +763,14 @@ def reset_match(key: str) -> dict:
     """Back to the automatic match."""
     with db.connect() as con:
         con.execute("UPDATE madplan_ingredients SET frida_manual = 0 WHERE key = ?", (key,))
-        r = con.execute("SELECT hint, name FROM madplan_ingredients WHERE key = ?", (key,)).fetchone()
+        r = con.execute("SELECT hint, name, builtin FROM madplan_ingredients WHERE key = ?", (key,)).fetchone()
         if r is None:
             raise NotFound("Ukendt ingrediens.")
         foods = [dict(f) for f in con.execute("SELECT * FROM madplan_foods").fetchall()]
-        m = frida.best_match(r["hint"] or r["name"], foods) if foods else None
+        by_name = {}
+        for f in foods:
+            by_name.setdefault(frida.name_key(f["name"]), f)
+        m = _frida_for(r, foods, by_name) if foods else None
         con.execute("UPDATE madplan_ingredients SET frida_id = ? WHERE key = ?", (m["id"] if m else None, key))
     return next(x for x in ingredients_admin() if x["key"] == key)
 

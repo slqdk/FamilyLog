@@ -29,6 +29,8 @@ import csv
 import io
 import re
 
+from .words import stem as _stem, tokens
+
 MAX_BYTES = 60 * 1024 * 1024
 NUTRIENTS = ("kcal", "protein", "fat", "carbs", "fiber")
 
@@ -122,8 +124,23 @@ def _rows(data: bytes, filename: str) -> list[list]:
         except UnicodeDecodeError:
             continue
     lines = [ln for ln in text[:20_000].splitlines() if ln.strip()][:30]
-    delim = max((";", "\t", ","), key=lambda d: sum(ln.count(d) for ln in lines))
-    return [r for r in csv.reader(io.StringIO(text), delimiter=delim) if any(c.strip() for c in r)]
+    return [r for r in csv.reader(io.StringIO(text), delimiter=_delimiter(lines)) if any(c.strip() for c in r)]
+
+
+def _delimiter(lines: list[str]) -> str:
+    """The separator most lines agree on. Not simply the most frequent
+    character: Frida's own food names are full of commas ("Oksekød, hakket,
+    8-12% fedt, rå"), and a semicolon file was read as a comma file."""
+    best, best_score = ";", -1
+    for d in (";", "\t", ","):
+        counts = [c for c in (ln.count(d) for ln in lines) if c]
+        if not counts:
+            continue
+        mode = max(set(counts), key=counts.count)
+        score = counts.count(mode) * 1000 + mode
+        if score > best_score:
+            best, best_score = d, score
+    return best
 
 
 def _header_at(rows: list[list]) -> int | None:
@@ -291,31 +308,67 @@ def parse(data: bytes, filename: str = "") -> dict:
 
 # ---- matching ingredients to Frida foods ---------------------------------------------------------
 
-_TOKEN = re.compile(r"[a-zæøå0-9]+")
+# Words in a Frida name that say the food is not the plain, raw thing.
+_PROCESSED = {_stem(w) for w in (
+    "kogt", "stegt", "friturestegt", "grillstegt", "konserves", "dybfrost", "tørret", "pulver", "chips", "saft",
+    "juice", "fastfood", "takeaway", "paneret", "røget", "saltet", "marineret", "syltet", "gravad",
+    "koncentreret", "ristet", "pålæg", "frossen", "olieristet", "tørristet", "mix", "varmrøget", "koldrøget")}
 
 
-def tokens(s: str) -> list[str]:
-    return _TOKEN.findall(_norm(s))
+_GENERIC = {"uspec", "uspecificeret", "gennemsnit"}
 
 
-def best_match(hint: str, foods: list[dict]) -> dict | None:
-    """The Frida food whose name fits the hint's words best, or None when
-    nothing fits well enough (then the administrator picks by hand)."""
-    want = tokens(hint)
-    if not want:
+def name_key(name: str) -> tuple:
+    """A food's name as its words: "Oksekød, hakket, 8-12% fedt, rå" and
+    "Oksekød, hakket, 8-12 % fedt, rå" are the same food."""
+    return tuple(tokens(name))
+
+
+def _stems_of(food: dict) -> list[str]:
+    if "_stems" not in food:
+        food["_stems"] = [_stem(t) for t in tokens(food["name"])]
+    return food["_stems"]
+
+
+def best_match(name: str, foods: list[dict], whole: bool = False) -> dict | None:
+    """The Frida food that fits a name, or None when nothing fits well
+    enough (then the administrator picks by hand).
+
+    Two uses. An ingredient of the catalogue names its Frida food exactly
+    (ingredients.py); when that name is not in the imported file - another
+    version of Frida, or another table - the nearest is found here: the
+    food must begin with the same word ("Kartoffel, …") and have most of the
+    name's words. And the family's own ingredient ("Sødmælk", "Soltørrede
+    tomater") is looked up with whole=True: the food must begin with the
+    thing itself and have every word of the name.
+
+    Either way the plain food wins over a processed one - 0.6.x matched on
+    any shared word, and kartofler became "Kartoffel, chips (franske
+    kartofler)" at 495 kcal."""
+    want = [_stem(t) for t in tokens(name)]
+    words = [w for w in want if not w[0].isdigit()]
+    if not words:
         return None
+    heads = [words[-1], words[0]] if whole else [words[0]]      # "røget paprika": paprika is the thing
     best, best_score = None, 0.0
-    for f in foods:
-        have = f.get("_tokens") or tokens(f["name"])
-        hit = 0
-        for w in want:
-            if w in have or (len(w) >= 4 and any(h.startswith(w) or w.startswith(h) and len(h) >= 4 for h in have)):
-                hit += 1
-        if hit == 0 or not (want[0] in have or any(h.startswith(want[0]) for h in have if len(want[0]) >= 4)):
-            continue
-        if hit < max(1, (len(want) + 1) // 2):
-            continue
-        score = hit / len(want) - 0.015 * len(have) + (0.15 if have and have[0].startswith(want[0][:5]) else 0)
-        if score > best_score:
-            best, best_score = f, score
+    for head in dict.fromkeys(heads):
+        for f in foods:
+            have = _stems_of(f)
+            if not have or have[0] != head:
+                continue
+            has = set(have)
+            hit = sum(w in has for w in want)
+            if whole and hit < len(want):
+                continue
+            if hit / len(want) < 0.6:
+                continue
+            extra = [h for h in have if h not in want]
+            score = (hit / len(want) - 0.02 * len(extra)
+                     + (0.1 if "rå" in has and "rå" not in want else 0)
+                     + (0.06 if has & _GENERIC else 0)               # "uspec.", "alle typer": the general one
+                     - 0.15 * sum(h in _PROCESSED for h in extra))
+            if score > best_score or (score == best_score and best is not None and len(f["name"]) < len(best["name"])):
+                best, best_score = f, score
+        if best is not None:
+            break
     return best

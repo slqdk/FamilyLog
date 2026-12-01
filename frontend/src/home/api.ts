@@ -265,14 +265,21 @@ export const homeApi = {
 export interface MpNutrition { kcal: number; protein: number; fat: number; carbs: number; fiber: number; matched: number; items: number }
 export interface MpItem { ingredient: string; name: string; grams: number; group: string; piece: number; food?: string | null;
   /** kcal this ingredient adds to the whole dish (Frida) */
-  kcal?: number | null }
+  kcal?: number | null;
+  /** the share of the bought weight that is eaten (a whole chicken: 0.65) */
+  eaten?: number }
+/** A dish's picture (0.7.0): the family's own, or the recipe's from the site in `from`. */
+export interface MpPhoto { url: string; thumb: string; from: string }
 export interface MpDish {
   id: number; name: string; category: string; minutes: number; tags: string[]; servings: number;
   builtin: boolean; own: boolean; hidden: boolean; favorite: boolean; favoredBy: string[];
   nutrition: MpNutrition | null;
+  photo?: MpPhoto | null;
   note?: string; url?: string; edited?: boolean; items?: MpItem[]; lastEaten?: string | null;
   /** the source line Frida's CC BY 4.0 licence asks for */
   credit?: string;
+  /** the dish was saved, but the recipe's picture could not be kept - and why */
+  photoError?: string;
 }
 export interface MpDay { day: string; weekday: string; dish: MpDish | null; text: string; note: string; by: string | null }
 export interface MpWeek { start: string; end: string; today: string; days: MpDay[]; persons: number; frida: boolean;
@@ -286,12 +293,18 @@ export interface MpIngredient { key: string; name: string; group: string; piece:
 export interface MpDishBody {
   name: string; category: string; minutes: number; servings: number; tags: string[]; note: string; url: string;
   items: { ingredient?: string; name?: string; grams: number; group?: string }[];
+  /** the imported recipe's picture, to keep with the dish */
+  imageToken?: string;
 }
 
 export interface MpImport {
   name: string; minutes: number; servings: number; category: string; url: string; source: string;
-  items: { line: string; name: string; grams: number; ingredient: string | null; matched: string | null; group: string }[];
+  items: { line: string; name: string; grams: number; ingredient: string | null; matched: string | null; group: string;
+    /** the line gave no amount that could be turned into grams: the grams are a guess */
+    guessed?: boolean }[];
   skipped: string[];
+  /** the recipe's picture, fetched and waiting to be saved with the dish - or why it is not there */
+  image?: { token: string; from: string } | null; imageError?: string;
   /** read from the page's text (no recipe data); the number of people was a guess */
   plain?: boolean; servingsGuessed?: boolean;
 }
@@ -320,4 +333,12 @@ export const mpApi = {
   favorite: (id: number, on: boolean) => fetch(`/api/madplan/favorites/${id}`, send('PUT', { on })).then(json<{ favorite: boolean }>),
   ingredients: () => fetch('/api/madplan/ingredients').then(json<MpIngredient[]>),
   setPersons: (persons: number) => fetch('/api/madplan/persons', send('PUT', { persons })).then(json<{ persons: number }>),
+  uploadPhoto: (id: number, file: File) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    return fetch(`/api/madplan/dishes/${id}/photo`, { method: 'POST', body: fd }).then(json<MpDish>);
+  },
+  deletePhoto: (id: number) => fetch(`/api/madplan/dishes/${id}/photo`, { method: 'DELETE' }).then(json<MpDish>),
+  /** the picture of a recipe being imported, before the dish is saved */
+  pendingPicture: (token: string) => `/api/madplan/import/picture/${encodeURIComponent(token)}?thumb=1`,
 };

@@ -547,7 +547,7 @@ Settings → Maps.
 title: Madplan
 where: Top bar (administrator)
 since: 0.6.0
-changed: 0.6.1
+changed: 0.7.0
 
 The family's dinner plan is on the front page (**Madplan**, for the family
 accounts and you): the rest of the week, a week to plan (everyone can change
@@ -557,9 +557,14 @@ favourites (the most liked first, nothing eaten the two weeks before, quick
 dishes Monday-Thursday), and a shopping list for the planned days, grouped
 as in the shop and scaled to the number of people. The family can add
 dishes of their own and change or hide the built-in ones, or import one
-from a link (0.6.1): the recipe site's own recipe data fills in the form -
-ingredients in grams - to check before saving; the method stays on the site
-and the link is kept with the dish.
+from a link (0.6.1): the recipe site's own recipe data - or the page's text
+when it has none - fills in the form to check before saving: ingredients in
+grams, matched to Madplan's ingredients by their whole name (a kind Madplan
+does not have becomes a new ingredient, 0.7.0), and the recipe's picture.
+Several links can be pasted at once and are taken one at a time. The method
+stays on the site and the link is kept with the dish. A dish can also have
+the family's own photo; pictures show on the dish, in the lists and on the
+week.
 
 Here in the admin app: **Frida**, DTU's food composition database, for the
 nutrition per portion. A user account is not part of the household and does
@@ -588,13 +593,22 @@ replaces the old foods; matches set by hand are kept.
 title: Ingredients and their Frida food
 where: Madplan
 since: 0.6.0
+changed: 0.7.0
 
-Every ingredient the dishes use, and the Frida food it was matched to by the
-words in the names (an ingredient's hint, e.g. "oksekød hakket 8-12 rå").
-**Change** searches Frida and sets one by hand - or "no Frida food" to leave
-it out on purpose; **Auto** goes back to the match by name. A dish's
-nutrition counts only the ingredients with a match and says how many of
-them that is. Salt, pepper and small spices are not in the dishes.
+Every ingredient and its Frida food. Each ingredient of the catalogue names
+its food by its exact name in the Danish food database (0.7.0 - before, any
+shared word counted, and kartofler became the chips). **Not in Frida**: the
+database has nothing of the kind (kokosmælk, most dry spices); a few name
+the nearest of the same kind (tortillas: pitabrød). **No match** with "the
+file has no …": the imported file lacks that food - another version of
+Frida, then the nearest food beginning with the same word is used when there
+is one. The family's own ingredients (marked so) get a food that begins with
+their name and has all its words, or none. **Change** searches Frida and
+sets one by hand - or "no Frida food" to leave it out on purpose; **Auto**
+goes back to the named food. A dish's nutrition counts only the ingredients
+with a food and says how many of them that is; what is bought but not eaten
+(a chicken's bones, mussel shells, egg shells) is taken off. Salt, pepper
+and water are not in the dishes.
 
 ## nav.dagbog
 title: Dagbog

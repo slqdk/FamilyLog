@@ -2,6 +2,84 @@
 
 Newest first. **ACTION REQUIRED** marks steps to do by hand.
 
+## 0.7.0 - 2026-12-01
+
+Madplan: the right ingredients from a recipe, the right Frida foods - and
+pictures.
+
+**ACTION REQUIRED**: `cd /opt/familylog && bash update.sh`. The update
+corrects the Frida matches itself - no new upload of Frida, and a match set
+by hand in the admin app stays. A dish imported with 0.6.5 keeps what was
+saved with it: the Arla risengrød has Letmælk and three sentences of the
+method as ingredients - delete that dish and import the link again (or fix
+it under "Ret retten"). Dish pictures are files in the data folder
+(`madplan/photos`), in `update.sh`'s backup like the rest.
+
+- **A recipe's sødmælk stays Sødmælk** (Søren: "Den fik ikke med at der var
+  tale om sødmælk i stedet for letmælk"). An ingredient line is matched on a
+  whole name only - the ingredient's own or one of the other names recipes
+  use for it ("oksefars", "kyllingefilet", "rød peberfrugt"), in any plural
+  or cut ("laksefileter"). Never on a part of a word: 0.6.5 saw the "mælk"
+  in sødmælk and chose Letmælk. A kind Madplan does not have (kaffefløde,
+  røget paprika, hakket lammekød) becomes a new ingredient under its own
+  name, in the shop group of the thing it is a kind of.
+- **The method is never read as ingredients.** On the Arla page three steps
+  ("Tilsæt salt og smag til." …) came along: the heading "Sådan gør du" is
+  written with entities in the page, so the ingredient list never ended.
+  The list now ends at the next heading of the same level, at a heading
+  that names the method, or at the first sentence; a sentence is not an
+  ingredient wherever it turns up; a list that is on the page twice is read
+  once.
+- **Grams the way the ingredient weighs**: a dl of flour is 60 g, of sugar
+  85 g, of oats 35 g (0.6.x: 100 g of everything); a tin of tuna, a jar of
+  pesto, a slice of rugbrød and a bunch of carrots weigh what they usually
+  do; a weight in brackets counts ("2 kyllingebryster (ca. 300 g)", "2 dåser
+  à 400 g"); "ca.", "1 ½", "2 x 125 g", "saft af 1 citron", "spsk." are
+  read. A line without an amount ("Olie til stegning") gets a guess, and the
+  form says "mængden er et gæt".
+- **279 ingredients** (was 145): sødmælk, minimælk, skummetmælk, kærnemælk,
+  olivenolie, æggeblommer and -hvider, skalotteløg, forårsløg, flour and
+  sugar kinds, nuts and seeds, spices, vinegars and sauces, more cuts of
+  pork, bread kinds, wine … A few dishes use them now (risengrød with
+  sødmælk, pita and naan where burger buns stood in, leverpostej in the
+  leverpostej dish, fondue in bouillon).
+- **Frida: every ingredient names its food.** 0.6.x matched by shared words,
+  and on the real database kartofler became "Kartoffel, chips (franske
+  kartofler)" (495 kcal), mælk "Mælkebøtte, blade", rejer "Pad Thai med
+  rejer" - hence 1924 kcal for Brændende kærlighed. Each catalogue
+  ingredient now has the exact name of its food in the Danish food
+  database (FCDB 6.1; all 251 names checked against it), 28 say that Frida
+  has nothing of the kind, and a few name the nearest of the same kind
+  (tortillas: pitabrød; pizzadej: hvedebrød; butterdej: croissant; rødløg:
+  løg). Another version of Frida: the nearest food that begins with the same
+  word. The family's own ingredients: a food that begins with their name and
+  has all its words, or none.
+- **What is bought but not eaten is taken off the nutrition**: a whole
+  chicken counts 65 %, mussels 30 %, a duck 40 %, eggs 88 %, bananas 65 % …;
+  the shopping list still has the bought weight. The dish says it per
+  ingredient.
+- **Pictures** (Søren: "og måske også med billede?"). A recipe's picture
+  comes along with the import: shown in the form with "Tag billedet med",
+  kept with the dish when it is saved, with the site it is from under it.
+  Any dish can have the family's own photo instead ("Tilføj et billede" on
+  the dish). Pictures show on the dish, in the dish lists and on the week.
+  They are written again on the server (upright, at most 1400 px, no EXIF);
+  a picture that cannot be fetched or read says why, and the recipe comes
+  anyway. A picture's address on the house's own net is refused like a link
+  to it.
+- **Several links at once** (Søren: "Jo flere opskrifter vi kan scrape, jo
+  bedre"): paste up to 20 links, one per line - each recipe is shown to
+  check and save or skip, a link that fails says why and the rest go on,
+  and the end lists what was saved.
+- Pages in ISO-8859-1 / Windows-1252 (older sites) keep their æ, ø and å.
+- Frida as a CSV file: the separator is the one the lines agree on - the
+  food names' own commas made a semicolon file read as a comma file.
+- An ingredient typed by hand in other words ("kyllingefilet") is the one
+  that is there; one the family made that no dish uses any more leaves the
+  list.
+- Not built: fetching a whole site's recipes by itself. One recipe a person
+  picked, checked before it is saved, is what the import is for.
+
 ## 0.6.5 - 2026-12-01
 
 **ACTION REQUIRED**: `cd /opt/familylog && bash update.sh`, then try the

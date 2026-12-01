@@ -6,8 +6,9 @@ the ingredient matches."""
 from __future__ import annotations
 
 from fastapi import APIRouter, File, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse
 
-from . import madplan
+from . import madplan, photos
 
 router = APIRouter()
 
@@ -64,9 +65,35 @@ async def madplan_import(request: Request):
     _call(madplan.require_family, _me(request))
     body = await request.json()
     try:
-        return await recipe_import.preview(str(body.get("url") or ""))
+        return await recipe_import.preview(str(body.get("url") or ""), madplan.own_ingredients())
     except recipe_import.ImportError_ as exc:
         raise HTTPException(400, str(exc))
+
+
+@router.get("/api/madplan/import/picture/{token}")
+def madplan_import_picture(token: str, request: Request, thumb: bool = False):
+    """The picture of a recipe being imported, before its dish is saved (0.7.0)."""
+    return FileResponse(_call(madplan.pending_photo, _me(request), token, thumb), media_type="image/jpeg",
+                        headers={"Cache-Control": "private, no-cache"})
+
+
+@router.get("/api/madplan/dishes/{dish_id}/photo")
+def madplan_photo(dish_id: int, request: Request, thumb: bool = False, v: str = ""):
+    path = _call(madplan.photo_file, _me(request), dish_id, thumb)
+    # The address carries the picture's name (v=): a new picture has a new address.
+    cache = "private, max-age=31536000, immutable" if v and v == path.name.split(".")[0] else "private, no-cache"
+    return FileResponse(path, media_type="image/jpeg", headers={"Cache-Control": cache})
+
+
+@router.post("/api/madplan/dishes/{dish_id}/photo")
+async def madplan_photo_set(dish_id: int, request: Request, file: UploadFile = File(...)):
+    data = await file.read(photos.MAX_BYTES + 1)
+    return _call(madplan.set_photo, _me(request), dish_id, data)
+
+
+@router.delete("/api/madplan/dishes/{dish_id}/photo")
+def madplan_photo_delete(dish_id: int, request: Request):
+    return _call(madplan.remove_photo, _me(request), dish_id)
 
 
 @router.get("/api/madplan/dishes/{dish_id}")

@@ -55,19 +55,19 @@ Sprængt oksebryst med peberrodssovs | Danske klassikere | 180 | weekend fest | 
 Stuvede kartofler og pølser | Danske klassikere | 30 | hverdag børn billig | kartofler 1000, mælk 500, smør 30, mel 30, pølser 600, persille 20
 Pandekager med syltetøj | Danske klassikere | 30 | hverdag børn billig vegetar | mel 250, mælk 600, æg 165, smør 30, sukker 30, syltetøj 200
 Æbleflæsk | Danske klassikere | 35 | hverdag billig | stegeflæsk 700, æbler 600, løg 200, sukker 20, rugbrød 300
-Leverpostej med bacon og champignon | Danske klassikere | 25 | hverdag børn | bacon 200, champignon 250, rugbrød 400, agurkesalat 150, smør 30
+Leverpostej med bacon og champignon | Danske klassikere | 25 | hverdag børn | leverpostej 400, bacon 200, champignon 250, rugbrød 400, agurkesalat 150, smør 30
 Hvid labskovs | Danske klassikere | 120 | weekend billig | oksegullasch 700, kartofler 1200, løg 300, bouillon 600, smør 30, rugbrød 200
 Tarteletter med høns i asparges | Danske klassikere | 90 | weekend fest | kylling_hel 1400, smør 50, mel 50, mælk 300, fløde 200, butterdej 300, persille 20
 Flæskesteg med rødkål og brunede kartofler | Danske klassikere | 150 | weekend fest | flæskesteg 1600, kartofler 1200, sukker 80, smør 40, rødkål_glas 500, sovsekulør 40
 Oksesteg med sovs og waldorfsalat | Danske klassikere | 120 | weekend fest | oksesteg 1200, kartofler 1000, fløde 300, sovsekulør 30, æbler 300, bladselleri 150, mayonnaise 80, fløde 100
 Stegt and med rødkål | Danske klassikere | 240 | fest | and 2500, æbler 300, svesker 150, kartofler 1200, sukker 80, rødkål_glas 500, sovsekulør 40
-Risalamande | Danske klassikere | 60 | fest vegetar | risengrød_ris 200, mælk 1000, fløde 400, mandler 80, sukker 40
-Risengrød | Danske klassikere | 60 | hverdag børn billig vegetar | risengrød_ris 300, mælk 1500, smør 40, kanel 5, sukker 30
+Risalamande | Danske klassikere | 60 | fest vegetar | risengrød_ris 200, sødmælk 1000, fløde 400, mandler 80, sukker 40
+Risengrød | Danske klassikere | 60 | hverdag børn billig vegetar | risengrød_ris 300, sødmælk 1500, smør 40, kanel 5, sukker 30
 Øllebrød | Danske klassikere | 30 | hverdag billig vegetar | rugbrød 400, mælk 300, fløde 200, sukker 50, citron 50
 Kartoffelmad med purløg | Danske klassikere | 20 | hverdag vegetar | rugbrød 400, nye_kartofler 600, mayonnaise 100, purløg 20, smør 20
 Hakket oksekød i karrysovs med ris | Danske klassikere | 30 | hverdag børn billig | hakket_okse 500, løg 150, karry 10, mel 30, mælk 400, ris 300, æbler 150
 Millionbøf med kartoffelmos | Danske klassikere | 35 | hverdag børn billig | hakket_okse 500, løg 150, sovsekulør 30, kartofler 1000, mælk 150, smør 40, rødbeder_syltede 200
-Wienerschnitzel | Danske klassikere | 40 | weekend | svinekam 700, æg 110, rasp 120, mel 40, smør 60, kartofler 1000, ærter 300, citron 100
+Wienerschnitzel | Danske klassikere | 40 | weekend | skinkeschnitzel 700, æg 110, rasp 120, mel 40, smør 60, kartofler 1000, ærter 300, citron 100
 Karbonader med ærter og gulerødder | Danske klassikere | 35 | hverdag børn | hakket_svin 600, æg 55, rasp 100, smør 40, kartofler 1000, ærter 300, gulerødder 300
 Svinekoteletter i fad | Kød | 60 | hverdag | koteletter 800, champignon 250, løg 150, fløde 300, peberfrugt 150, ris 300
 Stegte svinekoteletter med kartofler | Kød | 35 | hverdag | koteletter 800, kartofler 1000, smør 30, sovsekulør 30, grønne_bønner 300
@@ -80,9 +80,9 @@ Farsbrød med kartofler og sovs | Kød | 75 | hverdag børn | hakket_svinekalv 7
 Kalkunbryst med grøntsager | Kød | 50 | hverdag | kalkun 700, gulerødder 300, broccoli 300, kartofler 800, olie 30, creme_fraiche 200
 Oksebøf med pommes frites og bearnaise | Kød | 40 | weekend fest | bøf 700, pommes_frites 800, smør 150, æg 110, salat 300, tomater 200
 Entrecote med kartoffelbåde og salat | Kød | 45 | weekend fest | bøf 800, kartofler 1000, olie 40, salat 300, tomater 200, agurk 200, hvidløg 10
-Grillet nakkekotelet med kartoffelsalat | Kød | 40 | weekend | koteletter 900, nye_kartofler 1000, creme_fraiche 200, rødløg 100, purløg 20, salat 200
+Grillet nakkekotelet med kartoffelsalat | Kød | 40 | weekend | nakkefilet 900, nye_kartofler 1000, creme_fraiche 200, rødløg 100, purløg 20, salat 200
 Lammekølle med hvidløg og kartofler | Kød | 150 | weekend fest | lammekølle 1800, hvidløg 30, kartofler 1200, olie 40, grønne_bønner 400
-Pulled pork i burgerboller | Kød | 300 | weekend børn | svinekam 1500, burgerboller 480, kål_hvid 300, gulerødder 200, mayonnaise 100, ketchup 100
+Pulled pork i burgerboller | Kød | 300 | weekend børn | nakkefilet 1500, burgerboller 480, kål_hvid 300, gulerødder 200, mayonnaise 100, ketchup 100
 Stegt medister med grønkål | Kød | 50 | hverdag | medister 700, grønkål 500, fløde 200, smør 20, kartofler 1000, sukker 40
 Pølsehorn og salat | Kød | 40 | hverdag børn | pizzadej 500, pølser 400, salat 200, agurk 200, tomater 200
 Hotdogs | Kød | 20 | hverdag børn billig | pølser 600, pølsebrød 320, ketchup 80, sennep 50, remoulade 80, løg 100, agurkesalat 100
@@ -131,7 +131,7 @@ Tomatsuppe med pasta | Vegetar | 30 | hverdag børn billig vegetar | hakkede_tom
 Spinattærte | Vegetar | 60 | hverdag vegetar | butterdej 300, spinat 400, æg 220, mælk 200, feta 150, løg 100
 Porretærte | Vegetar | 60 | hverdag vegetar | butterdej 300, porre 400, æg 220, mælk 200, ost 150
 Grøntsagsfrikadeller | Vegetar | 40 | hverdag vegetar | squash 300, gulerødder 200, kikærter 400, æg 55, mel 60, rasp 40, nye_kartofler 800, skyr 200
-Falafel i pitabrød | Vegetar | 40 | hverdag vegetar | kikærter 800, løg 100, hvidløg 10, persille 30, mel 40, burgerboller 320, salat 150, tomater 200, skyr 200
+Falafel i pitabrød | Vegetar | 40 | hverdag vegetar | kikærter 800, løg 100, hvidløg 10, persille 30, mel 40, pitabrød 360, salat 150, tomater 200, skyr 200
 Chili sin carne | Vegetar | 45 | hverdag vegetar billig | kidneybønner 800, hakkede_tomater 800, løg 150, peberfrugt 200, majs 150, chili 10, ris 300, creme_fraiche 150
 Vegetar-tacos | Vegetar | 30 | hverdag børn vegetar | kidneybønner 400, majs 200, tacoskaller 144, salat 150, tomater 200, agurk 150, ost 150, creme_fraiche 150
 Ovnbagte grøntsager med feta og couscous | Vegetar | 45 | hverdag vegetar | søde_kartofler 600, peberfrugt 200, rødløg 150, squash 300, feta 200, couscous 250, olie 40
@@ -143,7 +143,7 @@ Pasta med pesto og grøntsager | Vegetar | 20 | hverdag børn vegetar | pasta 40
 Risotto med svampe | Vegetar | 40 | weekend vegetar | ris 350, champignon 400, løg 100, bouillon 1200, smør 40, parmesan 80
 Shakshuka | Vegetar | 30 | hverdag vegetar | hakkede_tomater 800, peberfrugt 300, løg 150, hvidløg 10, æg 330, feta 100, franskbrød 300
 Tofu wok med nudler | Vegetar | 25 | hverdag vegetar | tofu 400, nudler 300, peberfrugt 200, broccoli 300, gulerødder 200, sojasovs 40, ingefær 10
-Dal med naan | Vegetar | 40 | hverdag billig vegetar | linser 300, løg 150, hvidløg 10, ingefær 15, hakkede_tomater 400, kokosmælk 200, karry 10, tortillas 240
+Dal med naan | Vegetar | 40 | hverdag billig vegetar | linser 300, løg 150, hvidløg 10, ingefær 15, hakkede_tomater 400, kokosmælk 200, karry 10, naan 480
 Pizza med grøntsager | Vegetar | 45 | weekend børn vegetar | pizzadej 600, tomatsuppe 200, ost 250, peberfrugt 150, champignon 150, rødløg 100
 Ostesandwich i ovn | Vegetar | 20 | hverdag børn billig vegetar | franskbrød 400, ost_skiver 200, smør 30, tomater 200, agurk 150
 Grøn salat med kikærter og feta | Vegetar | 20 | hverdag vegetar | kikærter 400, feta 200, salat 200, agurk 200, cherrytomater 250, rødløg 80, olie 30, franskbrød 200
@@ -185,15 +185,15 @@ Nasi goreng | Fra hele verden | 30 | hverdag billig | ris 300, æg 220, kyllinge
 Stegte nudler med grøntsager og kylling | Fra hele verden | 25 | hverdag børn | nudler 300, kyllingebryst 400, peberfrugt 200, broccoli 200, gulerødder 150, sojasovs 40
 Sushi-bowl med laks | Fra hele verden | 35 | weekend | ris 350, laks 400, avocado 300, agurk 200, gulerødder 150, sojasovs 40
 Moussaka | Fra hele verden | 90 | weekend | hakket_okse 500, aubergine 600, løg 150, hakkede_tomater 400, mælk 500, smør 40, mel 40, ost 100
-Gyros i pita med tzatziki | Fra hele verden | 35 | hverdag | svinekam 600, burgerboller 320, skyr 300, agurk 200, hvidløg 10, tomater 200, rødløg 100, salat 100
+Gyros i pita med tzatziki | Fra hele verden | 35 | hverdag | svinekød_tern 600, pitabrød 360, skyr 300, agurk 200, hvidløg 10, tomater 200, rødløg 100, salat 100
 Shawarma-tallerken | Fra hele verden | 40 | weekend | kyllingelår 700, ris 300, skyr 200, salat 150, tomater 200, agurk 150, rødløg 100
 Indisk kyllingekarry med ris | Fra hele verden | 45 | hverdag | kyllingelår 700, løg 150, hvidløg 15, ingefær 15, karry 15, hakkede_tomater 400, kokosmælk 200, ris 300
-Kebab-pita | Fra hele verden | 30 | hverdag børn | hakket_okse 500, burgerboller 320, salat 150, tomater 200, agurk 150, skyr 200, chili 5
+Kebab-pita | Fra hele verden | 30 | hverdag børn | hakket_okse 500, pitabrød 360, salat 150, tomater 200, agurk 150, skyr 200, chili 5
 Tortilla-lasagne | Fra hele verden | 50 | hverdag børn | hakket_okse 500, taco_krydderi 25, tortillas 320, hakkede_tomater 400, kidneybønner 400, ost 200, creme_fraiche 150
 Chili cheese tortillas | Fra hele verden | 30 | hverdag børn | tortillas 320, hakket_okse 400, ost 200, hakkede_tomater 400, chili 5
-Wienerschnitzel med kartoffelsalat | Weekend & fest | 50 | weekend fest | svinekam 700, æg 110, rasp 120, smør 60, nye_kartofler 1000, agurk 200, citron 100
+Wienerschnitzel med kartoffelsalat | Weekend & fest | 50 | weekend fest | skinkeschnitzel 700, æg 110, rasp 120, smør 60, nye_kartofler 1000, agurk 200, citron 100
 Flæskesteg sandwich | Weekend & fest | 40 | weekend | flæskesteg 600, franskbrød 400, rødkål_glas 200, mayonnaise 80, agurkesalat 100
-Tapas-aften | Weekend & fest | 30 | weekend fest | spegepølse 200, skinke 150, ost_skiver 200, feta 150, franskbrød 400, agurk 200, cherrytomater 250, avocado 300
+Tapas-aften | Weekend & fest | 30 | weekend fest | spegepølse 200, lufttørret_skinke 150, ost_skiver 200, feta 150, franskbrød 400, agurk 200, cherrytomater 250, avocado 300
 Brunch | Weekend & fest | 45 | weekend børn | æg 330, bacon 200, pølser 300, franskbrød 300, ost_skiver 150, skyr 300, bananer 240, appelsin 400
 Smørrebrød | Weekend & fest | 45 | weekend fest | rugbrød 500, sild 200, æg 220, rejer 200, røget_laks 150, skinke 150, remoulade 80, mayonnaise 80, smør 50
 Oksemørbrad med flødekartofler | Weekend & fest | 90 | fest | bøf 900, kartofler 1200, fløde 400, ost 100, grønne_bønner 400, bacon 100
@@ -202,7 +202,7 @@ Kalkun med rødkål og kartofler | Weekend & fest | 180 | fest | kalkun 1500, ka
 Mexicansk buffet | Weekend & fest | 60 | weekend fest børn | hakket_okse 500, kyllingebryst 400, taco_krydderi 40, tortillas 320, tacoskaller 144, ost 250, salat 200, tomater 300, avocado 300, creme_fraiche 200
 Raclette-aften | Weekend & fest | 45 | weekend fest | ost 600, nye_kartofler 1200, skinke 200, spegepølse 150, agurkesalat 150, champignon 200
 Grill-aften med pølser og kartoffelsalat | Weekend & fest | 45 | weekend børn | pølser 800, nye_kartofler 1000, creme_fraiche 200, salat 200, tomater 200, ketchup 80
-Fondue | Weekend & fest | 60 | fest | bøf 800, olie 1000, kartofler 800, salat 200, remoulade 100, mayonnaise 100
+Fondue | Weekend & fest | 60 | fest | bøf 800, bouillon 1500, kartofler 800, salat 200, remoulade 100, mayonnaise 100
 """
 
 

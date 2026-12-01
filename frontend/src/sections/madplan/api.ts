@@ -4,7 +4,9 @@ export interface FridaStatus {
   import: { file: string; foods: number; layout: string; columns: string[]; at: string; credit?: string } | null;
 }
 export interface MpAdminIngredient {
-  key: string; name: string; group: string; hint: string; fridaId: number | null; food: string | null;
+  key: string; name: string; group: string;
+  /** the Frida food the catalogue names for it ("" when Frida has none, or for the family's own) */
+  hint: string; builtin: boolean; fridaId: number | null; food: string | null;
   kcal: number | null; manual: boolean; used: number;
 }
 export interface FridaFood { id: number; name: string; group: string; kcal: number | null; protein: number | null;

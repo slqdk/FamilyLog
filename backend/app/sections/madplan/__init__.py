@@ -70,10 +70,32 @@ def _m001_madplan(con: sqlite3.Connection) -> None:
     madplan.seed(con)
 
 
+def _m002_photos(con: sqlite3.Connection) -> None:
+    """0.7.0: a picture per dish - the file's name (photos.py) and, for a
+    picture that came with an imported recipe, the site it is from."""
+    cols = {r[1] for r in con.execute("PRAGMA table_info(madplan_dishes)")}
+    if "photo" not in cols:
+        con.execute("ALTER TABLE madplan_dishes ADD COLUMN photo TEXT")
+    if "photo_from" not in cols:
+        con.execute("ALTER TABLE madplan_dishes ADD COLUMN photo_from TEXT NOT NULL DEFAULT ''")
+
+
+def _m003_catalogue(con: sqlite3.Connection) -> None:
+    """0.7.0: the catalogue again - 134 more ingredients (sødmælk, olivenolie,
+    æggeblommer …), and every ingredient now names its Frida food instead of
+    hint words. With Frida already imported, the matches are corrected here
+    (0.6.x gave kartofler "Kartoffel, chips" and mælk "Mælkebøtte, blade");
+    a match set by hand in the admin app is left alone."""
+    madplan.seed(con)
+    madplan._auto_match(con)
+
+
 SECTION = Section(
     id="madplan",
     title="Madplan",
     router=router,
-    migrations=[(1, "dishes, ingredients, Frida foods, the plan, favourites", _m001_madplan)],
+    migrations=[(1, "dishes, ingredients, Frida foods, the plan, favourites", _m001_madplan),
+                (2, "a picture per dish", _m002_photos),
+                (3, "catalogue 0.7.0: ingredients name their Frida food", _m003_catalogue)],
     family_prefixes=("/api/madplan/",),
 )

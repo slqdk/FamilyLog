@@ -45,6 +45,8 @@ def fresh_db(_isolate_data):
         (data / name).unlink(missing_ok=True)
     # FamilyMap photos are files named by the database's rows.
     shutil.rmtree(data / "familymap", ignore_errors=True)
+    # ... and so are Madplan's dish pictures (0.7.0).
+    shutil.rmtree(data / "madplan", ignore_errors=True)
     # In-memory state must reset with the database.
     auth._failures.clear()
     for s in SECTIONS:

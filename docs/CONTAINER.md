@@ -43,7 +43,8 @@ The front page is `/` (the family's phone page); the admin app is `/app/`.
 for anything compose: `bash update.sh compose logs -f`, `… ps`, `… restart`.
 
 Everything that is yours lives in `/data`: `app.db`, `settings.json`,
-`familymap/photos/` and `logs/`. The image holds only code (Python, the app
+the photos (`familymap/photos/`, `dagbog/photos/`, `madplan/photos/`) and
+`logs/`. The image holds only code (Python, the app
 and the built frontend) - rebuild it freely.
 
 Environment (compose file / override):

@@ -591,7 +591,9 @@ button.cy-strip-day { border: none; background: none; padding: 0; cursor: pointe
 /* ---- Madplan (0.6.0) ---- */
 .mp-pad { margin: 0 16px 12px; }
 .mp-page .hm-tabs { padding-bottom: 12px; }
-.mp-day { display: grid; gap: 2px; text-decoration: none; color: var(--fm-ink); }
+.mp-day { display: flex; align-items: center; gap: 12px; text-decoration: none; color: var(--fm-ink); }
+.mp-day-text { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.mp-day-pic { flex: none; width: 76px; height: 76px; border-radius: 14px; object-fit: cover; background: #efe9da; }
 .mp-day.mp-today { box-shadow: var(--fm-shadow), inset 5px 0 0 var(--fm-olive); }
 .mp-day-when { font-size: 13px; font-weight: 800; color: var(--fm-dim); text-transform: uppercase; letter-spacing: .03em; }
 .mp-day-dish { font-size: 19px; line-height: 1.25; }
@@ -670,7 +672,10 @@ button.cy-strip-day { border: none; background: none; padding: 0; cursor: pointe
 .mp-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .mp-edit-items { display: flex; flex-direction: column; gap: 8px; }
 .mp-edit-row { display: grid; grid-template-columns: minmax(0, 1fr) 80px 36px; gap: 6px; align-items: center; }
-.mp-edit-row input { min-width: 0; }
+.mp-edit-row input { min-width: 0; padding: 10px 11px; border-radius: 12px; border: 1.5px solid var(--fm-line);
+  background: #fffdf8; font: inherit; font-size: 15.5px; }
+.mp-page .fm-field select { width: 100%; padding: 12px 14px; border-radius: 14px; border: 1.5px solid var(--fm-line);
+  background: #fffdf8; font: inherit; }
 .mp-persons { display: flex; align-items: center; gap: 12px; justify-content: center; font-size: 17px; }
 .mp-shop h2 { margin-top: 0; }
 .mp-shop-row { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 7px 0;
@@ -686,3 +691,26 @@ button.cy-strip-day { border: none; background: none; padding: 0; cursor: pointe
 .mp-imported p { margin: 0 0 6px; }
 .mp-ingredients .mp-food { display: block; font-size: 12px; color: var(--fm-dim); font-weight: 600; }
 .mp-imported .mp-warn { color: #9b4a33; font-weight: 700; font-size: 14px; }
+/* 0.7.0: a dish's picture - on the dish, in the lists, in the import form. */
+.mp-thumb { flex: none; width: 52px; height: 52px; border-radius: 12px; object-fit: cover; background: #efe9da; }
+.mp-hero { margin: 0 0 14px; }
+.mp-hero img { display: block; width: 100%; max-height: 46vh; object-fit: cover; border-radius: 14px; background: #efe9da; }
+.mp-hero figcaption { font-size: 12px; color: var(--fm-dim); text-align: right; padding-top: 4px; }
+.mp-hero figcaption a { color: inherit; }
+.mp-pic-actions { display: flex; gap: 18px; align-items: center; margin-top: 10px; }
+.mp-pic-pick { cursor: pointer; }
+.mp-pic-pick.busy { color: var(--fm-dim); cursor: default; }
+.mp-import-pic { display: flex; gap: 12px; align-items: center; margin: 10px 0 8px; font-weight: 700; }
+.mp-import-pic img { flex: none; width: 104px; height: 78px; object-fit: cover; border-radius: 12px; background: #efe9da; }
+.mp-import-pic span { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.mp-import-pic input { width: 20px; height: 20px; accent-color: var(--fm-olive); }
+.mp-import-pic small { flex-basis: 100%; color: var(--fm-dim); font-weight: 600; }
+.mp-line b { color: #9b4a33; }
+.mp-importbox textarea { flex: 1; min-width: 0; resize: none; line-height: 1.35; white-space: pre; overflow-x: auto; }
+.mp-queue { display: grid; gap: 4px; }
+.mp-queue small { color: var(--fm-dim); font-size: 13px; }
+.mp-queue-url { word-break: break-all; }
+.mp-queue-done { padding-bottom: 6px; }
+.mp-queue-done .mp-row { padding-left: 0; padding-right: 0; }
+.mp-row-main .mp-warn { color: #9b4a33; font-weight: 700; }
+.mp-inline .fm-primary { flex: 1; width: auto; margin: 0; }

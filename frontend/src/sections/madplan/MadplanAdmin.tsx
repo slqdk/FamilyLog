@@ -2,8 +2,10 @@ import { useEffect, useState } from 'react';
 import { mpAdmin, type FridaFood, type FridaStatus, type MpAdminIngredient } from './api';
 
 /** Madplan (FamilyLog 0.6.0): import Frida, and check which Frida food each
-    ingredient was matched to. The match is made by the words in the names;
-    a wrong one is fixed here and stays through a new import. */
+    ingredient has. 0.7.0: every ingredient of the catalogue names its Frida
+    food (0.6.x matched by shared words - kartofler became the chips); the
+    family's own ingredients get a food that begins with their name. A match
+    set here by hand stays through a new import. */
 export function MadplanAdmin() {
   const [st, setSt] = useState<FridaStatus | null>(null);
   const [rows, setRows] = useState<MpAdminIngredient[] | null>(null);
@@ -25,7 +27,7 @@ export function MadplanAdmin() {
     try {
       const r = await mpAdmin.upload(file);
       setSt(r);
-      setNote(`Imported ${r.foods} foods. ${r.autoMatched ?? 0} of ${r.ingredients} ingredients matched by name - check them below.`);
+      setNote(`Imported ${r.foods} foods. ${r.autoMatched ?? 0} of ${r.ingredients} ingredients have their Frida food - see below.`);
       mpAdmin.ingredients(only).then(setRows).catch(() => {});
     } catch (e) { setError((e as Error).message); }
     finally { setBusy(false); }
@@ -81,9 +83,11 @@ export function MadplanAdmin() {
             <tbody>
               {shown.map((r) => (
                 <tr key={r.key}>
-                  <td>{r.name}<small>{r.group}</small></td>
+                  <td>{r.name}<small>{r.group}{r.builtin ? '' : ' · the family\'s own'}</small></td>
                   <td className={r.food ? '' : 'none'}>
-                    {r.food ?? 'No match'}{r.manual && <small>set by hand</small>}
+                    {r.food ?? (r.builtin && !r.hint && !r.manual ? 'Not in Frida' : 'No match')}
+                    {r.manual && <small>set by hand</small>}
+                    {!r.food && r.builtin && r.hint && !r.manual && <small>the file has no “{r.hint}”</small>}
                     {open === r.key && <FoodPicker hint={r.hint || r.name} onPick={async (id) => {
                       try { replace(await mpAdmin.match(r.key, { fridaId: id })); setOpen(null); }
                       catch (e) { setError((e as Error).message); }
@@ -106,7 +110,7 @@ export function MadplanAdmin() {
 }
 
 function FoodPicker({ hint, onPick }: { hint: string; onPick: (id: number | null) => void }) {
-  const [q, setQ] = useState(hint.split(' ').slice(0, 2).join(' '));
+  const [q, setQ] = useState(hint.split(/[\s,(]+/)[0]);       // the food's first word: every kind of it
   const [foods, setFoods] = useState<FridaFood[]>([]);
   useEffect(() => {
     const t = window.setTimeout(() => { mpAdmin.foods(q).then(setFoods).catch(() => setFoods([])); }, 200);

@@ -5,6 +5,84 @@ Release notes per version for the next chat, newest first. Read the newest
 
 ---
 
+## 0.7.0 - Start here
+
+Madplan's names, weights, Frida foods and pictures. Read these before
+touching the catalogue or the import.
+
+**The catalogue** (`sections/madplan/ingredients.py`): one line per
+ingredient - `key | name | group code | grams per piece | Frida food | other
+names`. `ALIASES` maps `words.key(name)` to the key and the module refuses to
+load when a name belongs to two ingredients. Side tables by key: `DL` (grams
+per dl), `EATEN` (share of the bought weight that is eaten), `TIN`, `JAR`,
+`PACKET`, `BUNCH`, `SLICE` (what one weighs), `SOME` (a line without an
+amount). The Frida food is the exact name in FCDB 6.1 or `-`; it is stored
+in `madplan_ingredients.hint`. **A catalogue change reaches an installed
+app only through a new migration** that calls `madplan.seed(con)` and
+`madplan._auto_match(con)` (copy `_m003_catalogue`). `seed` also moves the
+dishes of a family-made ingredient to a new catalogue one of the same name.
+Keys are never renamed.
+
+**Names** (`words.py`): `key()` = stemmed words (plural -er/-e, kartoffel/
+kartofler, doubled consonants, a few participles); vowel-changing plurals
+(gulerod/gulerødder) are written as two names. Whole names only - no
+compound or prefix matching anywhere (that was the sødmælk → Letmælk bug).
+
+**A recipe line** (`recipe_import.parse_line`): lead words off ("ca."),
+"saft af …" off, `_amount` (fractions, ranges, "2 x", en/et/halv), a size
+word, the unit (`WEIGHT`, `VOLUME` × the ingredient's `dl`, `PINCH` = left
+out, `COUNT` = the ingredient's piece, `PACK` = per-ingredient table,
+`LOOSE`), brackets (a weight in them counts: "à" each, else total), the name
+up to the first comma. `match_ingredient` tries the whole name, the name cut
+at a connector (" i ", " til ", " eller " …), and both without the words of
+`DROP` ("finthakket", "store" - but "hakket" stays before meat), then
+`_FORMS` ("laksefileter" → laks) when the base is itself a name. No match:
+a new ingredient named as on the page, group from `guess_group`. `_BY_UNIT`:
+"1 glas rødkål" is the jar. "1 kylling" is the whole bird. `extra` = the
+family's own ingredients (`madplan.own_ingredients()`).
+
+**Plain HTML** (`_plain_html`): `_letters` writes entities out first (ASP.NET
+pages: "S&#xE5;dan g&#xF8;r du"); every "Ingredienser" on the page is tried
+and the one with the most amount rows wins; `_section` ends at the next
+heading of the same level or above, at a method heading, or 40 000
+characters; `_rows` stops at the first `_step_like` row after two
+ingredients. `_step_like`: a line that begins with an amount is an
+ingredient unless the number is a time/heat (`_TIME_FIRST`) or a step number.
+
+**Frida** (`frida.best_match`, `madplan._frida_for`): catalogue ingredient →
+the food it names (`frida.name_key`), else `best_match(pin)` (same first
+word, ≥ 60 % of the words), `-` → none. Family-made → `best_match(name,
+whole=True)` (begins with the name's last or first word, has every word).
+Raw wins over processed, "uspec." over a variety.
+
+**Pictures** (`photos.py`): `process` (Pillow: upright, ≤ 1400 px + 360 px
+copy, JPEG, EXIF gone), `stash` → pending token (import preview, swept after
+24 h), `adopt` (save with `imageToken`), `store` (own upload). Columns
+`madplan_dishes.photo` / `photo_from` (migration 2). Endpoints:
+`GET/POST/DELETE /api/madplan/dishes/{id}/photo`, `GET
+/api/madplan/import/picture/{token}`. `recipe_import.find_image`: the
+recipe data's `image`, else og:image / twitter:image; `fetch_image` goes
+through the same guard as the page (`_get`).
+
+**Front page**: `NewDish` holds the link queue (`linksIn`, `MAX_LINKS`);
+`DishEdit` takes `onSaved` (queue) and `top`; `afterSave` carries "saved,
+but the picture did not come" to `DishPage`; `DishPage` adds/changes/removes
+the picture.
+
+**Checked how**: the FCDB names against two public copies of FCDB 6.1
+(locally - the dataset is not in the repo): every named food exists, and
+all 177 dishes land between 310 and 1520 kcal per person (median 620). The
+Arla page only through its visible structure (headings, lists) - raw HTML is
+not reachable from the build container, so entity-encoded headings are the
+explanation that fits, not a seen fact; the reader no longer depends on
+either. Valdemarsro and other sites' imports are still untested for real.
+
+**Left**: a family-made ingredient's shop group cannot be changed in the UI;
+dishes saved from a 0.6.5 import are not repaired; Alf does not know the
+Madplan.
+
+---
+
 ## 0.6.5 - Start here
 
 `recipe_import._plain_html` (step 5 of `find_recipe`): scripts/styles
