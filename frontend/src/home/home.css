@@ -685,3 +685,4 @@ button.cy-strip-day { border: none; background: none; padding: 0; cursor: pointe
 .mp-edit-row .mp-line { grid-column: 1 / -1; color: var(--fm-dim); font-size: 12px; margin-top: -2px; }
 .mp-imported p { margin: 0 0 6px; }
 .mp-ingredients .mp-food { display: block; font-size: 12px; color: var(--fm-dim); font-weight: 600; }
+.mp-imported .mp-warn { color: #9b4a33; font-weight: 700; font-size: 14px; }

@@ -5,6 +5,20 @@ Release notes per version for the next chat, newest first. Read the newest
 
 ---
 
+## 0.6.5 - Start here
+
+`recipe_import._plain_html` (step 5 of `find_recipe`): scripts/styles
+removed, the section from a heading "Ingredienser" to "Fremgangsmåde" (and
+synonyms); li/tr rows (innermost), or block lines starting with an amount;
+without such a heading only rows that start with an amount. Name from h1 /
+og:title / title, `cookingTime` from "N min" / "N t" before the section,
+`recipeYield` from "N personer"; `_plain` and `_servingsGuessed` become
+`plain` / `servingsGuessed` in the preview. Built from what WebFetch showed
+of Søren's Arla page (no raw HTML available) - the exact markup is not
+verified.
+
+---
+
 ## 0.6.4 - Start here
 
 `recipe_import`: `_json` uses `strict=False`; `_with_ingredients` also takes

@@ -2,6 +2,19 @@
 
 Newest first. **ACTION REQUIRED** marks steps to do by hand.
 
+## 0.6.5 - 2026-12-01
+
+**ACTION REQUIRED**: `cd /opt/familylog && bash update.sh`, then try the
+Arla link again.
+
+- Recipe import reads pages **without any recipe data** too (Arla writes its
+  recipes as plain HTML): the rows under "Ingredienser" up to
+  "Fremgangsmåde" (list or table rows, or lines that start with an amount),
+  the name from the page's heading, the time from "45 min" and the people
+  from "4 personer" when the page says it. The method is not read.
+- The form says when it was read from the page's text, and when the number
+  of people was not on the page (then it says 4 - change it if needed).
+
 ## 0.6.4 - 2026-12-01
 
 **ACTION REQUIRED**: `cd /opt/familylog && bash update.sh`, then try the

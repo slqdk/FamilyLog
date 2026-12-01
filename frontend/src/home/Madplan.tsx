@@ -492,6 +492,8 @@ export function DishEdit({ id, initial, top }: { id: number | null; initial?: Mp
           <section className="fm-sheet mp-imported" aria-label="Importeret">
             <p><b>Fra {initial.source}:</b> {initial.items.length} ingredienser læst og regnet om til gram - tjek
               mængderne, og ret en ingrediens, der er blevet til den forkerte.</p>
+            {initial.servingsGuessed && <p className="mp-warn">Siden siger ikke, hvor mange personer opskriften er til - der står 4. Ret det, hvis det ikke passer.</p>}
+            {initial.plain && <p className="fm-dim mp-small">Læst fra sidens tekst - siden har ingen opskriftsdata.</p>}
             {initial.skipped.length > 0 && <p className="fm-dim mp-small">Ikke med: {initial.skipped.join(' · ')}</p>}
             <p className="fm-dim mp-small">Fremgangsmåden og billederne bliver på siden - linket gemmes med retten.</p>
           </section>

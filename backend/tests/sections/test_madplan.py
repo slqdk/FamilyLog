@@ -448,3 +448,41 @@ def test_cms_recipe_preview(client, monkeypatch):
     p = client.post("/api/madplan/import", json={"url": "https://opskrifter.example/g"}).json()
     assert (p["name"], p["servings"], p["minutes"]) == ("Grød", 6, 60)
     assert [(i["grams"], i["ingredient"]) for i in p["items"]] == [(1000, "mælk"), (200, "risengrød_ris")]
+
+
+ARLA_LIKE = """<html><head><title>Testgrød | Testsite</title>
+<meta property="og:title" content="Testgrød | Testsite"><script>var x = {"ingredients": 1};</script></head>
+<body><nav><ul><li>Opskrifter</li><li>2 nyheder</li></ul></nav>
+<h1>Testgrød med kanel</h1><div><span>45 min</span></div>
+<h2>Ingredienser</h2><h3>Grød</h3>
+<table><tr><th>2 dl</th><td>Vand</td></tr><tr><th>180 g</th><td>Grødris (ca. 2¼ dl)</td></tr>
+<tr><th>1 liter</th><td>Sødmælk</td></tr><tr><th>¼ tsk</th><td>Groft salt</td></tr>
+<tr><th>4 spsk</th><td>Sukker</td></tr><tr><th>2 tsk</th><td>Stødt kanel</td></tr><tr><th>50 g</th><td>Smør</td></tr></table>
+<h2>Fremgangsmåde</h2><ol><li>Kog vandet med risene.</li><li>3 minutter senere ...</li></ol></body></html>"""
+
+
+def test_a_recipe_written_as_plain_html(client, monkeypatch):
+    """0.6.5 (Søren's Arla link): no recipe data at all - the rows under
+    "Ingredienser" up to "Fremgangsmåde", the h1 as name, "45 min" as time."""
+    from app.sections.madplan import recipe_import
+
+    async def fake(url):
+        return ARLA_LIKE
+    monkeypatch.setattr(recipe_import, "fetch", fake)
+    p = client.post("/api/madplan/import", json={"url": "https://opskrifter.example/testgrod"}).json()
+    assert (p["name"], p["minutes"], p["servings"], p["plain"], p["servingsGuessed"]) == \
+        ("Testgrød med kanel", 45, 4, True, True)
+    got = {i["line"]: (i["grams"], i["ingredient"]) for i in p["items"]}
+    assert got == {"180 g Grødris (ca. 2¼ dl)": (180, "risengrød_ris"), "1 liter Sødmælk": (1000, "mælk"),
+                   "4 spsk Sukker": (60, "sukker"), "2 tsk Stødt kanel": (10, "kanel"), "50 g Smør": (50, "smør")}
+    assert set(p["skipped"]) == {"2 dl Vand", "¼ tsk Groft salt"}
+    assert not any("Kog vandet" in i["line"] for i in p["items"])                       # the method is not read
+
+
+def test_plain_html_without_list_rows():
+    from app.sections.madplan.recipe_import import find_recipe
+    page = ("<h1>Grød</h1><h2>Ingredienser</h2><div class='g'><div>Grød</div>"
+            "<div><span>1 liter</span> <span>Sødmælk</span></div><div><span>180 g</span> <span>Grødris</span></div></div>"
+            "<h2>Fremgangsmåde</h2><p>3 minutter ...</p>")
+    r = find_recipe(page)
+    assert r["recipeIngredient"] == ["1 liter Sødmælk", "180 g Grødris"] and r["name"] == "Grød"

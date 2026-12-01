@@ -292,6 +292,8 @@ export interface MpImport {
   name: string; minutes: number; servings: number; category: string; url: string; source: string;
   items: { line: string; name: string; grams: number; ingredient: string | null; matched: string | null; group: string }[];
   skipped: string[];
+  /** read from the page's text (no recipe data); the number of people was a guess */
+  plain?: boolean; servingsGuessed?: boolean;
 }
 
 export const mpApi = {

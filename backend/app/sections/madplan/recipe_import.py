@@ -189,6 +189,65 @@ def _microdata(page: str) -> dict | None:
     return out if out["recipeIngredient"] else None
 
 
+_AMOUNT_START = re.compile(r"^\s*(\d|½|¼|¾|⅓|⅔)")
+_SECTION_START = re.compile(r">\s*(ingredienser|ingrediens|du skal bruge|det skal du bruge)\s*:?\s*<", re.I)
+_SECTION_END = re.compile(r">\s*(fremgangsmåde|fremgangsmaade|sådan gør du|tilberedning|metode|sådan laver du)\s*:?\s*<", re.I)
+_ROW = re.compile(r"<(li|tr)\b[^>]*>(.*?)</\1>", re.S | re.I)
+_OG_TITLE = re.compile(r'<meta[^>]+property\s*=\s*["\']og:title["\'][^>]*content\s*=\s*["\']([^"\']+)', re.I)
+_H1 = re.compile(r"<h1\b[^>]*>(.*?)</h1>", re.S | re.I)
+
+
+def _plain_html(page: str) -> dict | None:
+    """A recipe without any recipe data: the rows (li or tr) under the
+    heading "Ingredienser", up to "Fremgangsmåde" - or, without such a
+    heading, rows that start with an amount. Name from the h1 or og:title,
+    time from "45 min", people from "4 personer" when the page says so."""
+    body = re.sub(r"<(script|style|noscript)\b.*?</\1>", " ", page, flags=re.S | re.I)
+    start = _SECTION_START.search(body)
+    section, in_section = body, False
+    if start:
+        end = _SECTION_END.search(body, start.end())
+        section, in_section = body[start.end(): end.start() if end else start.end() + 40000], True
+    lines = []
+    for _tag, inner in _ROW.findall(section):
+        if re.search(r"<(li|tr)\b", inner, re.I):
+            continue                                   # a row holding rows: take the inner ones
+        text = _text(re.sub(r"<[^>]+>", " ", inner))
+        if not text or len(text) > 140 or not re.search(r"[a-zæøå]", text, re.I):
+            continue
+        if _AMOUNT_START.match(text) or (in_section and len(text) <= 80):
+            lines.append(text)
+    if not in_section:
+        lines = [x for x in lines if _AMOUNT_START.match(x)]
+    if len(lines) < 2 and in_section:
+        # No list rows: the section's text, one line per block (div, p, br), the ones with an amount.
+        blocks = re.sub(r"</(div|p|dd|dt|h[1-6])>|<br\s*/?>", "\n", section, flags=re.I)
+        lines = [s for s in (_text(re.sub(r"<[^>]+>", " ", x)) for x in blocks.split("\n"))
+                 if s and len(s) <= 140 and _AMOUNT_START.match(s) and re.search(r"[a-zæøå]", s, re.I)]
+    if len(lines) < 2:
+        return None
+    m = _H1.search(body)
+    name = _text(m.group(1)) if m else ""
+    if not name:
+        m = _OG_TITLE.search(page)
+        name = _text(m.group(1)).split(" | ")[0] if m else ""
+    if not name:
+        m = _TITLE.search(page)
+        name = _text(m.group(1)).split(" | ")[0] if m else ""
+    text = _text(re.sub(r"<[^>]+>", " ", body[: start.start() if start else 60000]))
+    mins = re.search(r"\b(\d{1,3})\s*min\b", text, re.I)
+    hours = re.search(r"\b(\d{1,2})\s*(?:t|timer|time)\b", text)
+    people = re.search(r"\b(\d{1,2})\s*(?:personer|pers\.?|portioner|port\.?)\b", text, re.I)
+    out: dict = {"name": name, "recipeIngredient": lines, "_plain": True}
+    if mins or hours:
+        out["cookingTime"] = (int(hours.group(1)) * 60 if hours else 0) + (int(mins.group(1)) if mins else 0)
+    if people:
+        out["recipeYield"] = people.group(1)
+    else:
+        out["_servingsGuessed"] = True
+    return out
+
+
 def find_recipe(page: str) -> dict:
     # 1. JSON-LD, as recipe sites write it for search engines.
     for block in _LD.findall(page):
@@ -212,6 +271,10 @@ def find_recipe(page: str) -> dict:
         found = _with_ingredients(_json(htmlmod.unescape(attr)))
         if found is not None:
             return found
+    # 5. Plain HTML: the list under "Ingredienser" (Arla writes its recipes so, 0.6.5).
+    plain = _plain_html(page)
+    if plain is not None:
+        return plain
     # Nothing: say what the page had, so the next fix can be aimed.
     ld = [_json(b) for b in _LD.findall(page)]
     types = sorted({str(x.get("@type")) for d in ld for x in (d.get("@graph", [d]) if isinstance(d, dict) else
@@ -407,4 +470,7 @@ async def preview(url: str) -> dict:
     return {"name": name, "minutes": max(1, min(600, total)), "servings": servings(r.get("recipeYield") or r.get("servings") or r.get("portions")
                                                  or r.get("numberOfServings")),
             "category": cat, "url": url.strip(), "items": items, "skipped": [s for s in skipped if s][:20],
-            "source": re.sub(r"^https?://(www\.)?", "", url.strip()).split("/")[0]}
+            "source": re.sub(r"^https?://(www\.)?", "", url.strip()).split("/")[0],
+            # Read from the page's text, not recipe data: the form says so, and that the
+            # number of people was a guess when the page did not give it.
+            "plain": bool(r.get("_plain")), "servingsGuessed": bool(r.get("_servingsGuessed"))}
