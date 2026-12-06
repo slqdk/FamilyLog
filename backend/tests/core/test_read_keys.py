@@ -119,3 +119,23 @@ def test_a_deleted_account_takes_its_key_along(client):
     key = _key(client, uid)
     assert client.delete(f"/api/users/{uid}").status_code == 200
     assert _reader(key).get("/api/read/me").status_code == 401
+
+
+def test_a_key_reads_the_madplan_week_and_changes_nothing(client):
+    """0.7.1: SLQ Dashboard shows the next 7 days. The week reads, an edit does not."""
+    client.put("/api/madplan/day", json={"day": TODAY, "text": "Lasagne", "note": "Mormor kommer"})
+    mor = _reader(_key(client, _new_family(client)))
+    week = mor.get("/api/madplan/week", params={"start": TODAY})
+    assert week.status_code == 200
+    day = next(d for d in week.json()["days"] if d["day"] == TODAY)
+    assert day["text"] == "Lasagne" and day["note"] == "Mormor kommer"
+    assert mor.put("/api/madplan/day", json={"day": TODAY, "text": "Pizza"}).status_code == 403
+    assert mor.post("/api/madplan/suggest").status_code == 403
+    assert mor.get("/api/madplan/shopping").status_code == 403
+    assert mor.get("/api/madplan/dishes").status_code == 403
+
+
+def test_a_user_accounts_key_gets_no_madplan(client):
+    r = client.post("/api/users", json={"username": "gaest", "password": "another-password-1", "role": "user"})
+    assert r.status_code == 200
+    assert _reader(_key(client, r.json()["id"])).get("/api/madplan/week").status_code == 403

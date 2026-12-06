@@ -5,6 +5,14 @@ Release notes per version for the next chat, newest first. Read the newest
 
 ---
 
+## 0.7.1 - Start here
+
+One line: `/api/madplan/week` is in `readkeys.READ_PATHS`, for SLQ Dashboard's
+next 7 days. `madplan.week` has no side effect, and `require_family` still
+decides who may read it. Tests at the end of `tests/core/test_read_keys.py`.
+
+---
+
 ## 0.7.0 - Start here
 
 Madplan's names, weights, Frida foods and pictures. Read these before

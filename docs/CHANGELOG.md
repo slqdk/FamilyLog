@@ -2,6 +2,21 @@
 
 Newest first. **ACTION REQUIRED** marks steps to do by hand.
 
+## 0.7.1 - 2026-12-06
+
+A read key can read the Madplan's week, so SLQ Dashboard can show the next 7
+days' dinners (Søren: "en forbindelse til FamilyLog, hvor man kan se
+madplanen for de næste 7 dage").
+
+**ACTION REQUIRED**: `cd /opt/familylog && bash update.sh`. Nothing else: the
+key already set in SLQ Dashboard works, if its person is a family account or
+the administrator here.
+
+- `GET /api/madplan/week` is on the read keys' list. Only the week: the key
+  still cannot plan a day, suggest a week, open the shopping list or the
+  dishes, and it gets what its person would see in the app - a user account
+  gets no Madplan.
+
 ## 0.7.0 - 2026-12-01
 
 Madplan: the right ingredients from a recipe, the right Frida foods - and
