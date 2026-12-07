@@ -7,7 +7,8 @@ checked in one place (`allows`), in the auth middleware:
 
 * GET only. Anything else is refused, whatever the path.
 * Only the paths in READ_PATHS. Nothing under /api/users, /api/settings,
-  /api/chat, /api/cyklus or the admin app's APIs.
+  /api/chat, /api/cyklus or the admin app's APIs. The Madplan's week is there
+  (0.7.1), for the dashboard's "next 7 days"; its edits are not.
 * Only the person's own days: the Dagbog's `user` argument must be the key's
   owner, although the family may see each other's days in the app.
 
@@ -45,6 +46,7 @@ READ_PATHS = frozenset({
     "/api/dagbog/stats",
     "/api/fm/places",
     "/api/fm/me/reviews",
+    "/api/madplan/week",
 })
 OWN_DAYS_ONLY = frozenset({"/api/dagbog/person", "/api/dagbog/stats"})
 
